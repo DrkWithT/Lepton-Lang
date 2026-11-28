@@ -1,0 +1,22 @@
+`
+    this is
+    a block comment...
+
+    block statements do not create a new frame but store their last value in a special register
+`
+
+def a = 42, b = true, n = nil;
+
+def f = fun () -> {
+    ret 1;
+};
+
+def f1 = fun (a, b) -> {
+    ret a + b;
+};
+
+assert(a == 42, "Expected a == 42");
+assert(b, "Expected b == true");
+assert(?n, "Expected n != nil");
+assert(f() == 1, "Expected result == 1");
+assert(f1(a, a) == 84, "Expected result2 == 84");

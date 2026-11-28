@@ -1,0 +1,18 @@
+`test loop expr and stmt`
+
+def n = 10, m = 0, a1 = 0, a2 = 0;
+
+`
+assert(
+    (loop (nil ; n > 0 ; n -= 1) {
+        a1 += n;
+    }) ?? a1 == 55,
+    "Expected 55"
+);
+`
+
+loop (m = 10; m > 0; m -= 1) {
+    println(m);
+}
+
+assert(m == 0);

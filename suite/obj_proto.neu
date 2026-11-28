@@ -1,0 +1,24 @@
+`test structs`
+
+`Seq object has no parent trait...`
+def Seq = new nil {
+    next: fun (self) -> {
+        def x = self.curr;
+
+        self.curr += self.s;
+
+        ret x;
+    }
+};
+
+`Seq is a dynamcally bound trait like a JS [[Prototype]].`
+def makeSeq = fun (initial, step) -> new Seq {
+    curr: initial,
+    s: step
+};
+
+def iota = makeSeq(0, 1);
+
+assert(iota.next() == 0, "Expected 0");
+assert(iota.next() == 1, "Expected 1");
+assert(iota.next() == 2, "Expected 2");
