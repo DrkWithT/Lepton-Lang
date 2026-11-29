@@ -11,12 +11,6 @@ constexpr size_t nl_default_stack_size = 8192;
 constexpr size_t nl_default_arg_regs_n = 255;
 constexpr size_t nl_default_max_scope_depth = 100;
 constexpr int32_t nl_ic_dud_offset = -1;
-constexpr int32_t nl_ic_entry_windows[] = {
-    [nl_ics_idle] = 0,
-    [nl_ics_mono] = 1,
-    [nl_ics_poly] = 4,
-    [nl_ics_dead] = 0,
-};
 constexpr uint16_t nl_ic_leeways[] = {
     [nl_ics_idle] = 1,
     [nl_ics_mono] = 10, // ! allow 10 misses to quickly transition to PIC if needed.
@@ -24,34 +18,81 @@ constexpr uint16_t nl_ic_leeways[] = {
     [nl_ics_dead] = 40000
 };
 
+typedef int32_t(*nl_ic_resolver_t)(const ic* cache, int32_t reciever_shape_id);
+typedef void (*nl_ic_adaptor_t)(ic* cache);
+
+[[nodiscard]]
+NL_CXX_INLINE int32_t nl_ic_lookup_idle_or_dead(const ic* cache, int32_t reciever_shape_id) {
+    return nl_ic_dud_offset;
+}
+
+[[nodiscard]]
+NL_CXX_INLINE int32_t nl_ic_lookup_mono(const ic* cache, int32_t reciever_shape_id) {
+    if (cache->shape_ids[0] == reciever_shape_id) {
+        return cache->obj_offsets[0];
+    }
+
+    return nl_ic_dud_offset;
+}
+
+[[nodiscard]]
+static int32_t nl_ic_lookup_poly(const ic* cache, int32_t reciever_shape_id) {
+    const int32_t* const ic_shape_cache = cache->shape_ids;
+    const int32_t* const ic_object_offsets = cache->obj_offsets;
+
+    if (ic_shape_cache[0] == reciever_shape_id) {
+        return ic_object_offsets[0];
+    } else if (ic_shape_cache[1] == reciever_shape_id) {
+        return ic_object_offsets[1];
+    } else if (ic_shape_cache[2] == reciever_shape_id) {
+        return ic_object_offsets[2];
+    } else if (ic_shape_cache[3] == reciever_shape_id) {
+        return ic_object_offsets[3];
+    }
+
+    return nl_ic_dud_offset;
+}
+
+void nl_ic_promote_idle(ic* cache) {
+    cache->state = nl_ics_mono;
+    cache->leeway = nl_ic_leeways[nl_ics_mono];
+}
+
+void nl_ic_promote_mono(ic* cache) {
+    cache->state = nl_ics_poly;
+    cache->leeway = nl_ic_leeways[nl_ics_poly];
+}
+
+void nl_ic_retire([[maybe_unused]] ic* cache) {}
+
+static const nl_ic_resolver_t nl_ic_resolvers[] = {
+    [nl_ics_idle] = nl_ic_lookup_idle_or_dead,
+    [nl_ics_mono] = nl_ic_lookup_mono,
+    [nl_ics_poly] = nl_ic_lookup_poly,
+    [nl_ics_dead] = nl_ic_lookup_idle_or_dead,
+};
+
+static const nl_ic_adaptor_t nl_ic_adaptors[] = {
+    [nl_ics_idle] = nl_ic_promote_idle,
+    [nl_ics_mono] = nl_ic_promote_mono,
+    [nl_ics_poly] = nl_ic_retire,
+    [nl_ics_dead] = nl_ic_retire,
+};
+
 
 
 [[nodiscard]]
 int32_t context_lookup_ic(ic* cache, int32_t reciever_shape_id) {
-    const auto curr_ic_entry_window = nl_ic_entry_windows[cache->state];
+    const auto ic_state_id = cache->state;
+    const auto checked_offset = nl_ic_resolvers[ic_state_id](cache, reciever_shape_id);
 
-    for (int32_t ic_entry_pos = 0; ic_entry_pos < curr_ic_entry_window; ic_entry_pos++) {
-        if (cache->shape_ids[ic_entry_pos] == reciever_shape_id) {
-            return cache->obj_offsets[ic_entry_pos];
-        }
+    if (checked_offset != nl_ic_dud_offset) {
+        return checked_offset;
     }
 
     // ! Here, the IC has missed too much predictions. Update its state.
-    if (cache->leeway-- < 1) {
-        switch (cache->state) {
-            case nl_ics_idle: {
-                cache->state = nl_ics_mono;
-                cache->leeway = nl_ic_leeways[nl_ics_mono];
-            } break;
-            case nl_ics_mono: {
-                cache->state = nl_ics_poly;
-                cache->leeway = nl_ic_leeways[nl_ics_poly];
-            } break;
-            default: {
-                cache->state = nl_ics_dead;
-                cache->leeway = nl_ic_leeways[nl_ics_dead];
-            } break;
-        }
+    if (--cache->leeway < 1) {
+        nl_ic_adaptors[ic_state_id](cache);
     }
 
     return nl_ic_dud_offset;
@@ -248,7 +289,6 @@ bool context_try_invoke(context* c, value callee, int32_t maybe_self_id, uint16_
     c->ip = target_chunk->bc;
     c->kp = target_chunk->kd;
     c->icp = target_chunk->icv;
-    // ! adjust by +2 since args are above BCC reserved callee_reg above result register
     c->stack_bp = c->stack_bp + ret_reg + 2;
 
     return true;
@@ -293,7 +333,7 @@ bool context_try_invoke_method(context* c, value caller_obj, int16_t prop_method
 
     // ! IC Hits, so we're in "La La Land". Just use the cached offset according to the object's layout vs. a full shape lookup.
     if (ic_result_offset != nl_ic_dud_offset) {
-        return context_try_invoke(c, target_object->pvals[ic_result_offset], object_id, ret_reg);
+        return context_try_invoke(c, target_object->pvals[ic_result_offset], object_id, ret_reg - 2);
     }
 
     // ! Otherwise, we need to update the now invalidated IC with this fresh miss as entry 1. This LRU behavior MAY avoid future unlucky property lookups.
@@ -310,7 +350,7 @@ bool context_try_invoke_method(context* c, value caller_obj, int16_t prop_method
     buddy_ic->obj_offsets[0] = prop_offset;
     buddy_ic->recv_ids[0] = object_id;
 
-    return context_try_invoke(c, target_object->pvals[prop_offset], object_id, ret_reg);
+    return context_try_invoke(c, target_object->pvals[prop_offset], object_id, ret_reg - 2);
 }
 
 void context_seal_object(context* c, value object_v) {

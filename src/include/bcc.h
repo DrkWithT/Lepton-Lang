@@ -33,13 +33,14 @@ typedef enum nl_bcc_flag_t {
     nl_bcc_cf_pass_defs = 0x4,
     nl_bcc_cf_started_fun_body = 0x8,
     nl_bcc_cf_at_last_fun_item = 0x10,
+    nl_bcc_cf_in_call = 0x20,
 } bcc_flag;
 
 typedef struct nl_bcc_result_t {
     int32_t n;
     uint16_t flags;
     uint16_t cid;
-    uint16_t extra_dest_reg;    // ! IMPORTANT: only usable if `.as_lingering_key = true`.
+    uint16_t extra_dest_reg;    // ! IMPORTANT: only usable if `.with_extra = true` (local register only)
     symtag domain;
     bool with_extra;
 } bcc_result;

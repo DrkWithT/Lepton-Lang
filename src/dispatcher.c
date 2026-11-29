@@ -680,11 +680,11 @@ void op_call_n(context* c) {
 }
 
 void op_call_method(context* c) {
-    const auto self_object_reg = c->stack_bp[c->ip->a0];
+    const auto self_object_reg = c->stack_bp[c->ip->a1];
 
     if (!context_try_invoke_method(c,
         self_object_reg,    // caller's object
-        c->ip->a1,      // property name ID
+        c->ip->a2,      // property name ID
         c->ip->a0              // return-to register in caller
     )) {
         c->flags = nl_ctxf_err_op;
@@ -701,7 +701,11 @@ void op_ret(context* c) {
     const value result_v = c->stack_bp[c->ip->a0];
 
     // ! IMPORTANT: yield temp result value in 0th register which equals BCC reserved result register at CALLEE_BP - 2 = CALLEE_FN_REG + 1.
-    c->stack_bp[-2] = result_v;
+    if (callee_frame->self_obj_id == -1) {
+        c->stack_bp[-2] = result_v; // TODO: simplify branch here... methods return differently vs. procs.
+    } else {
+        c->stack_bp[0] = result_v;
+    }
     c->base_ip = callee_frame->caller_base_ip;
     c->ip = callee_frame->caller_ip;
     c->kp = callee_frame->caller_kp;
@@ -710,7 +714,7 @@ void op_ret(context* c) {
 
     dynbuf_pop(&c->frames);
 
-    if (dynbuf_size(&c->frames) == 0) {
+    if (c->frames.n < 1) {
         if (c->flags & nl_ctxf_pending) {
             c->flags = nl_ctxf_ok;
         }
