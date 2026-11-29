@@ -1,0 +1,20 @@
+`test Shape and IC logic`
+
+def Zoo = new nil {
+    a: 1,
+    b: 1,
+    c: 1,
+    d: 1,
+    getA: fun () -> self.a,
+    getB: fun () -> self.b,
+    getC: fun () -> self.c,
+    getD: fun () -> self.d
+};
+
+def sum = 0, n = 10000;
+
+loop (nil; n > 0; n -= 1) {
+    sum = sum + Zoo.getA() + Zoo.getB() + Zoo.getC() + Zoo.getD();
+}
+
+assert(sum == 40000, "Expected sum as 40k.");
