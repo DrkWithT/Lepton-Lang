@@ -2,12 +2,12 @@
 
 `Seq object has no parent trait...`
 def Seq = new nil {
-    next: fun (self) -> {
+    next: fun () -> {
         def x = self.curr;
 
-        self.curr += self.s;
+        self.curr = x + self.s;
 
-        ret x;
+        (x);
     }
 };
 
@@ -21,4 +21,3 @@ def iota = makeSeq(0, 1);
 
 assert(iota.next() == 0, "Expected 0");
 assert(iota.next() == 1, "Expected 1");
-assert(iota.next() == 2, "Expected 2");

@@ -818,6 +818,9 @@ bcc_result bcc_emit_expr_new_table(bcc_state* bcc, const ast_node* node, uint16_
     if (!trait_var_info) {
         trait_var_reg = bcc->top_reg++;
         bcc_emit_inst(bcc, nl_op_store_nil, trait_var_reg, 0, 0);
+    } else if (trait_var_info->cid != bcc->curr_cid) {
+        trait_var_reg = bcc->top_reg++;
+        bcc_emit_inst(bcc, nl_op_ld_upval, trait_var_reg, bcc_record_upval_info(bcc, trait_var_info), 0);
     } else {
         trait_var_reg = bcc_normalize_to_local_reg(bcc, (bcc_result) {
             .n = trait_var_info->n,
