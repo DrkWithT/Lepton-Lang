@@ -11,8 +11,6 @@ assert(
 );
 `
 
-loop (m = 10; m > 0; m -= 1) {
-    println(m);
-}
+loop (m = 10; m > 0; m -= 1) {}
 
 assert(m == 0);

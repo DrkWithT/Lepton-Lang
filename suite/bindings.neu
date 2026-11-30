@@ -7,13 +7,9 @@
 
 def a = 42, b = true, n = nil;
 
-def f = fun () -> {
-    ret 1;
-};
+def f = fun () -> 1;
 
-def f1 = fun (a, b) -> {
-    ret a + b;
-};
+def f1 = fun (a, b) -> a + b;
 
 assert(a == 42, "Expected a == 42");
 assert(b, "Expected b == true");
