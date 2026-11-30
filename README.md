@@ -31,17 +31,26 @@ My experiment of a more expression-oriented, terse, and dynamic scripting langua
     - Add helper methods for context to support object opcodes. **OK**
     - Add dispatch table entries of and implement handlers for opcodes in VM. **OK**
     - Test methods. **OK**
-    - Add array metatable support. **WIP**
-    - Add "shape punning" for flat arrays.
+    - Add array metatable support. **OK**
+    - Add "shape punning" for flat arrays. **WIP**
+      - primary-precedence `pun(srcModel: object, valueList: any[])` operator
+ 9. Quality of Life:
+    - Add all bitwise operators.
+      - `~`, `&`, `^`, `|`, `<<`, `>>`
+    - Add character literals as small immediate integers.
+      - Support lexing, parsing, etc.
+    - Add `Console` object with static methods:
+      - `readln(prompt?)` that takes a prompt string or `nil` for none.
+      - `printf(fmt, ...)` with format specifiers.
+    - Add `File` object with static methods that can query file info, read, or write text.
+    - Add `Timer` object with static native methods.
+      - `setPrecision(unit: char)`: `s` for seconds, `m` for milliseconds.
+    - Add `Process` object with static native methods:
+      - `getArg(n)`: if `n >= 0 && c <= argc`: a new string is returned, but otherwise `nil`!
+ 10. VM Improvements...
+    - Test object bubble sorting, and then Richards benchmarks.
     - Add GC for objects and closures.
-    - Test "clox zoo", object bubble sorting, and then Richards benchmarks.
- 9. Add module support.
-    - Add parsing support for modules which combines all their ASTs into 1 TU & stores sources to IDs... Each module knows its source.
-      - Also support `module "name";` decls.
-    - Refactor compilation logic for modules:
-      - Fix AST unit to support source map and source IDs per AST node.
-      - Fix BCC to handle source mappings.
- 10. Add stdlib??
+ 11. Add stdlib??
 
 ### Other Notes
 The first few commits are larger since I forgot to create the repo initially & I had to compensate with retroactive commits. No AI was used.
