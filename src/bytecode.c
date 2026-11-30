@@ -19,6 +19,7 @@ static const char* const bc_opcode_names_v[] = {
     "sto_upval",
     "close_upvals",
     "use_ic",
+    "mk_array",
     "inst_trait",
     "seal_obj",
     "init_prop",
@@ -27,7 +28,6 @@ static const char* const bc_opcode_names_v[] = {
     "set_item",
     "get_item",
     "ref_self",
-    "ld_accr",
     "test_nil",
     "neg_num",
     "neg_log",
@@ -203,52 +203,53 @@ void chunk_output(FILE* os, const chunk* c) {
     fprintf(os, "\n---- CODE ----\n");
 
     for (uint16_t bc_byte_pos = 0; bc_byte_pos < chunk_bc_len; bc_byte_pos++) {
+        const inst* const inst_ref = &chunk_bc[bc_byte_pos];
         fprintf(os, "%u: ", bc_byte_pos);
 
-        switch ((op) chunk_bc[bc_byte_pos].o) {
-            case nl_op_nop: inst_output(os, chunk_bc + bc_byte_pos, 0); break;
-            case nl_op_store_nil: inst_output(os, chunk_bc + bc_byte_pos, 1); break;
-            case nl_op_store_bool: inst_output(os, chunk_bc + bc_byte_pos, 2); break;
-            case nl_op_swap_r: inst_output(os, chunk_bc + bc_byte_pos, 2); break;
-            case nl_op_loadi_u16: inst_output(os, chunk_bc + bc_byte_pos, 2); break;
-            case nl_op_mov_rk: inst_output(os, chunk_bc + bc_byte_pos, 2); break;
-            case nl_op_mov_rr: inst_output(os, chunk_bc + bc_byte_pos, 2); break;
-            case nl_op_mov_rg: inst_output(os, chunk_bc + bc_byte_pos, 2); break;
-            case nl_op_ld_upval: inst_output(os, chunk_bc + bc_byte_pos, 2);  break;
-            case nl_op_sto_upval: inst_output(os, chunk_bc + bc_byte_pos, 2);  break;
-            case nl_op_close_upvals: inst_output(os, chunk_bc + bc_byte_pos, 0); break;
-            case nl_op_use_ic: inst_output(os, chunk_bc + bc_byte_pos, 1); break;
-            case nl_op_inst_trait: inst_output(os, chunk_bc + bc_byte_pos, 3); break;
-            case nl_op_seal_obj: inst_output(os, chunk_bc + bc_byte_pos, 1); break;
-            case nl_op_init_prop: inst_output(os, chunk_bc + bc_byte_pos, 3); break;
-            case nl_op_set_prop: inst_output(os, chunk_bc + bc_byte_pos, 3); break;
-            case nl_op_get_prop: inst_output(os, chunk_bc + bc_byte_pos, 3); break;
-            case nl_op_set_item: inst_output(os, chunk_bc + bc_byte_pos, 3); break;
-            case nl_op_get_item: inst_output(os, chunk_bc + bc_byte_pos, 3); break;
-            case nl_op_ref_self: inst_output(os, chunk_bc + bc_byte_pos, 1); break;
-            case nl_op_ld_accr: inst_output(os, chunk_bc + bc_byte_pos, 1); break;
-            case nl_op_test_nil: inst_output(os, chunk_bc + bc_byte_pos, 1); break;
-            case nl_op_neg_num: inst_output(os, chunk_bc + bc_byte_pos, 1); break;
-            case nl_op_neg_log: inst_output(os, chunk_bc + bc_byte_pos, 1); break;
-            case nl_op_mod: inst_output(os, chunk_bc + bc_byte_pos, 3); break;
-            case nl_op_mul: inst_output(os, chunk_bc + bc_byte_pos, 3); break;
-            case nl_op_div: inst_output(os, chunk_bc + bc_byte_pos, 3); break;
-            case nl_op_add: inst_output(os, chunk_bc + bc_byte_pos, 3); break;
-            case nl_op_sub: inst_output(os, chunk_bc + bc_byte_pos, 3); break;
-            case nl_op_lt: inst_output(os, chunk_bc + bc_byte_pos, 3); break;
-            case nl_op_lte: inst_output(os, chunk_bc + bc_byte_pos, 3); break;
-            case nl_op_gt: inst_output(os, chunk_bc + bc_byte_pos, 3); break;
-            case nl_op_gte: inst_output(os, chunk_bc + bc_byte_pos, 3); break;
-            case nl_op_eq: inst_output(os, chunk_bc + bc_byte_pos, 3); break;
-            case nl_op_ne: inst_output(os, chunk_bc + bc_byte_pos, 3); break;
-            case nl_op_jmp_not_nil: inst_output(os, chunk_bc + bc_byte_pos, 2); break;
-            case nl_op_jmp_if: inst_output(os, chunk_bc + bc_byte_pos, 2); break;
-            case nl_op_jmp_else: inst_output(os, chunk_bc + bc_byte_pos, 2); break;
-            case nl_op_jmp: inst_output(os, chunk_bc + bc_byte_pos, 1); break;
-            case nl_op_mk_closure: inst_output(os, chunk_bc + bc_byte_pos, 2); break;
-            case nl_op_call: inst_output(os, chunk_bc + bc_byte_pos, 2); break;
-            case nl_op_call_n: inst_output(os, chunk_bc + bc_byte_pos, 2); break;
-            case nl_op_ret: inst_output(os, chunk_bc + bc_byte_pos, 1); break;
+        switch ((op) inst_ref->o) {
+            case nl_op_nop: inst_output(os, inst_ref, 0); break;
+            case nl_op_store_nil: inst_output(os, inst_ref, 1); break;
+            case nl_op_store_bool: inst_output(os, inst_ref, 2); break;
+            case nl_op_swap_r: inst_output(os, inst_ref, 2); break;
+            case nl_op_loadi_u16: inst_output(os, inst_ref, 2); break;
+            case nl_op_mov_rk: inst_output(os, inst_ref, 2); break;
+            case nl_op_mov_rr: inst_output(os, inst_ref, 2); break;
+            case nl_op_mov_rg: inst_output(os, inst_ref, 2); break;
+            case nl_op_ld_upval: inst_output(os, inst_ref, 2);  break;
+            case nl_op_sto_upval: inst_output(os, inst_ref, 2);  break;
+            case nl_op_close_upvals: inst_output(os, inst_ref, 0); break;
+            case nl_op_use_ic: inst_output(os, inst_ref, 1); break;
+            case nl_op_mk_array: inst_output(os, inst_ref, 2); break;
+            case nl_op_inst_trait: inst_output(os, inst_ref, 3); break;
+            case nl_op_seal_obj: inst_output(os, inst_ref, 1); break;
+            case nl_op_init_prop: inst_output(os, inst_ref, 3); break;
+            case nl_op_set_prop: inst_output(os, inst_ref, 3); break;
+            case nl_op_get_prop: inst_output(os, inst_ref, 3); break;
+            case nl_op_set_item: inst_output(os, inst_ref, 3); break;
+            case nl_op_get_item: inst_output(os, inst_ref, 3); break;
+            case nl_op_ref_self: inst_output(os, inst_ref, 1); break;
+            case nl_op_test_nil: inst_output(os, inst_ref, 1); break;
+            case nl_op_neg_num: inst_output(os, inst_ref, 1); break;
+            case nl_op_neg_log: inst_output(os, inst_ref, 1); break;
+            case nl_op_mod: inst_output(os, inst_ref, 3); break;
+            case nl_op_mul: inst_output(os, inst_ref, 3); break;
+            case nl_op_div: inst_output(os, inst_ref, 3); break;
+            case nl_op_add: inst_output(os, inst_ref, 3); break;
+            case nl_op_sub: inst_output(os, inst_ref, 3); break;
+            case nl_op_lt: inst_output(os, inst_ref, 3); break;
+            case nl_op_lte: inst_output(os, inst_ref, 3); break;
+            case nl_op_gt: inst_output(os, inst_ref, 3); break;
+            case nl_op_gte: inst_output(os, inst_ref, 3); break;
+            case nl_op_eq: inst_output(os, inst_ref, 3); break;
+            case nl_op_ne: inst_output(os, inst_ref, 3); break;
+            case nl_op_jmp_not_nil: inst_output(os, inst_ref, 2); break;
+            case nl_op_jmp_if: inst_output(os, inst_ref, 2); break;
+            case nl_op_jmp_else: inst_output(os, inst_ref, 2); break;
+            case nl_op_jmp: inst_output(os, inst_ref, 1); break;
+            case nl_op_mk_closure: inst_output(os, inst_ref, 2); break;
+            case nl_op_call: inst_output(os, inst_ref, 2); break;
+            case nl_op_call_n: inst_output(os, inst_ref, 2); break;
+            case nl_op_ret: inst_output(os, inst_ref, 1); break;
             default: fprintf(os, "(unknown op)"); return;
         }
 

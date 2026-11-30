@@ -716,7 +716,34 @@ bcc_result bcc_emit_literal(bcc_state* bcc, const ast_node* node, uint16_t flags
 
 [[nodiscard]]
 bcc_result bcc_emit_literal_array(bcc_state* bcc, const ast_node* node, uint16_t flags) {
-    return bcc_dud_result_v; // todo: implement
+    const auto array_node = &node->data.arr;
+    const ast_node* array_items_it = array_node->items.data;
+    const ast_node* const array_items_end = array_items_it + array_node->items.n;
+    const uint16_t first_reg = bcc->top_reg;
+    uint16_t last_reg = bcc->top_reg;
+    const auto item_flags = bcc_flag_unset_n(flags, (uint16_t[]) { nl_bcc_cf_in_of_lhs }, 1);
+
+    for (; array_items_it != array_items_end; array_items_it++) {
+        const auto next_item_result = bcc_emit_next(bcc, array_items_it, item_flags);
+
+        if (!bcc_flag_check_n(next_item_result.flags, (uint16_t[]) { nl_bcc_cf_ok }, 1)) {
+            return bcc_dud_result_v;
+        }
+
+        last_reg = bcc->top_reg - 1;
+    }
+
+    bcc_emit_inst(bcc, nl_op_mk_array, first_reg, last_reg, 0);
+    bcc->top_reg = first_reg + 1;
+
+    return (bcc_result) {
+        .n = first_reg,
+        .flags = flags,
+        .cid = bcc->curr_cid,
+        .extra_dest_reg = first_reg,
+        .domain = nl_bcc_sym_local_r,
+        .with_extra = false
+    };
 }
 
 [[nodiscard]]
@@ -894,7 +921,9 @@ bcc_result bcc_emit_expr_access(bcc_state* bcc, const ast_node* node, uint16_t f
 
         if (access_pos == access_count - 1) {
             if (must_handle_lhs_self) {
-                break;
+                if (recent_access->is_named) {
+                    break;
+                }
             } else if (must_handle_access_call) {
                 // ! IMPORTANT: dupe down most recently accessed object before final access on property calls to ensure placement of a `self` value.
                 bcc_emit_inst(bcc, nl_op_mov_rr, temp_access_base_reg - 1, accessed_object_reg, 0);
@@ -906,9 +935,17 @@ bcc_result bcc_emit_expr_access(bcc_state* bcc, const ast_node* node, uint16_t f
             bcc_emit_inst(bcc, nl_op_get_prop, temp_access_base_reg, accessed_object_reg, bcc_record_prop_key_imm(bcc, tk_get_lexeme(&recent_access->data.name_tk, bcc->source)));
             bcc->top_reg = temp_access_base_reg + 1;
         } else {
-            bcc_report_err(bcc, "Computed properties not supported yet!", bcc->line, bcc->col);
+            // todo: fix indexing register placement in BCC for runtime...
+            const auto comp_index_result = bcc_emit_next(bcc, recent_access->data.comp_key, access_key_flags);
 
-            return bcc_dud_result_v;
+            if (!bcc_flag_check_n(comp_index_result.flags, (uint16_t[]) { nl_bcc_cf_ok }, 1)) {
+                return bcc_dud_result_v;
+            }
+
+            const auto comp_index_reg = bcc_normalize_to_local_reg(bcc, comp_index_result);
+
+            bcc_emit_inst(bcc, nl_op_get_item, temp_access_base_reg, accessed_object_reg, comp_index_reg);
+            bcc->top_reg = accessed_object_reg + 1;
         }
     }
 
@@ -920,25 +957,47 @@ bcc_result bcc_emit_expr_access(bcc_state* bcc, const ast_node* node, uint16_t f
         bcc_update_curr_rc(bcc, bcc->top_reg);
         bcc->top_reg = temp_access_base_reg + 1;
 
-        return (bcc_result) {
-            .n = bcc_record_prop_key_imm(bcc, tk_get_lexeme(&recent_access->data.name_tk, bcc->source)),
-            .cid = bcc->curr_cid,
-            .flags = flags,
-            .extra_dest_reg = temp_access_base_reg,
-            .domain = nl_bcc_sym_prop_key_imm,
-            .with_extra = true
-        };
+        if (recent_access->is_named) {   
+            return (bcc_result) {
+                .n = bcc_record_prop_key_imm(bcc, tk_get_lexeme(&recent_access->data.name_tk, bcc->source)),
+                .cid = bcc->curr_cid,
+                .flags = flags,
+                .extra_dest_reg = temp_access_base_reg,
+                .domain = nl_bcc_sym_prop_key_imm,
+                .with_extra = true
+            };
+        } else {
+            return (bcc_result) {
+                .n = temp_access_base_reg + 1,
+                .flags = flags,
+                .cid = bcc->curr_cid,
+                .extra_dest_reg = temp_access_base_reg,
+                .domain = nl_bcc_sym_local_r,
+                .with_extra = true
+            };
+        }
     } else {
         bcc_update_curr_rc(bcc, bcc->top_reg);
 
-        return (bcc_result) {
-            .n = temp_access_base_reg,
-            .flags = flags,
-            .cid = bcc->curr_cid,
-            .extra_dest_reg = temp_access_base_reg,
-            .domain = nl_bcc_sym_local_r,
-            .with_extra = false
-        };
+        if (!recent_access->is_named) {
+            return (bcc_result) {
+                .n = temp_access_base_reg + 1,
+                .flags = flags,
+                .cid = bcc->curr_cid,
+                .extra_dest_reg = temp_access_base_reg,
+                .domain = nl_bcc_sym_local_r,
+                .with_extra = true
+            };
+        } else {
+            return (bcc_result) {
+                .n = temp_access_base_reg,
+                .flags = flags,
+                .cid = bcc->curr_cid,
+                .extra_dest_reg = temp_access_base_reg,
+                .domain = nl_bcc_sym_local_r,
+                .with_extra = false
+            };
+        }
     }
 }
 
@@ -976,7 +1035,15 @@ bcc_result bcc_emit_expr_call(bcc_state* bcc, const ast_node* node, uint16_t fla
         }
     }
 
-    if (callee_emit_result.domain == nl_bcc_sym_local_r) {
+    if (callee_emit_result.with_extra) {
+        if (callee_emit_result.domain == nl_bcc_sym_local_r) {
+            bcc_emit_inst(bcc, nl_op_call, callee_emit_result.extra_dest_reg, callee_emit_result.n, 0);
+        } else {
+            bcc_report_err(bcc, "Unresolvable location found for call result around here. This may be a bug.", bcc->line, bcc->col);
+
+            return bcc_dud_result_v;
+        }
+    } else if (callee_emit_result.domain == nl_bcc_sym_local_r) {
         bcc_emit_inst(bcc, nl_op_call, call_ret_reg, callee_emit_result.n, 0);
     } else if (callee_emit_result.domain == nl_bcc_sym_upvalue) {
         bcc_emit_inst(bcc, nl_op_ld_upval, bcc->top_reg, callee_emit_result.n, 0);
@@ -1177,18 +1244,14 @@ bcc_result bcc_emit_expr_assign(bcc_state* bcc, const ast_node* node, uint16_t f
     }
 
     const auto src_reg = bcc_normalize_to_local_reg(bcc, src_result);
+    const auto dest_reg = dest_result.n;
 
     if (dest_result.domain == nl_bcc_sym_local_r) {
-        const auto dest_reg = dest_result.n;
-    
         if (assign_runtime_op == nl_op_mov_rr) {
             bcc_emit_inst(bcc, assign_runtime_op, dest_reg, src_reg, 0);
         } else {
             bcc_emit_inst(bcc, assign_runtime_op, dest_reg, dest_reg, src_reg);
         }
-    
-        bcc_update_curr_rc(bcc, src_reg + 1);
-        bcc->top_reg = dest_reg + 1;
     } else if (dest_result.domain == nl_bcc_sym_upvalue) {
         if (assign_runtime_op == nl_op_mov_rr) {
             bcc_emit_inst(bcc, nl_op_sto_upval, dest_result.n, src_reg, 0);
@@ -1216,6 +1279,9 @@ bcc_result bcc_emit_expr_assign(bcc_state* bcc, const ast_node* node, uint16_t f
             return bcc_dud_result_v;
         }
     }
+
+    bcc_update_curr_rc(bcc, src_reg + 1);
+    bcc->top_reg = dest_reg + 1;
 
     return dest_result;
 }
@@ -1716,7 +1782,6 @@ bool nl_bcc_record_native_callable(bcc_state* bcc, const str* name, nl_native_t 
     bcc->natives_n++;
 
     bcc_emit_inst(bcc, nl_op_call_n, next_native_id, arity, 0);
-    bcc_emit_inst(bcc, nl_op_ld_accr, 0, 0, 0);
     bcc_emit_inst(bcc, nl_op_ret, 0, 0, 0);
 
     closure new_closure = {

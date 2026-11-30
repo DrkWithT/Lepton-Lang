@@ -26,15 +26,15 @@ typedef enum nl_op_t : uint8_t {
     nl_op_sto_upval,    // store_upvar <chunk-upval-ID> src
     nl_op_close_upvals, // close_upvalues
     nl_op_use_ic,       // use_ic <ID>
+    nl_op_mk_array,     // mk_array first-reg-inc, last-reg-inc
     nl_op_inst_trait,   // inst_trait dest trait-obj-var-src, prop-count
     nl_op_seal_obj,     // seal_obj dest
     nl_op_init_prop,    // init_prop dest key-id initializer-src
     nl_op_set_prop,     // set_prop dest key-id src
     nl_op_get_prop,     // get_prop dest obj-reg key-id
-    nl_op_set_item,     // (for computed props) set_item dest comp-key-reg src
-    nl_op_get_item,     // (for computed props) get_item dest src-obj-reg comp-key-reg
+    nl_op_set_item,     // (for computed props) set_item dest-obj-reg, comp-key-reg, src
+    nl_op_get_item,     // (for computed props) get_item dest, src-obj-reg, comp-key-reg
     nl_op_ref_self,     // ref_self dest
-    nl_op_ld_accr,      // load_accr dest
     nl_op_test_nil,     // test_nil dest
     nl_op_neg_num,      // numeric_neg dest
     nl_op_neg_log,      // logical_neg dest
@@ -55,7 +55,7 @@ typedef enum nl_op_t : uint8_t {
     nl_op_jmp,          // jmp pc
     nl_op_mk_closure,   // mk_closure dest, <chunk-ID>
     nl_op_call,         // call dest-result-reg, func-reg // todo: use dest-result-reg as BP
-    nl_op_call_n,       // call_native native-id-imm argc -> `accr`
+    nl_op_call_n,       // call_native native-id-imm argc
     nl_op_ret,          // ret src
 } op;
 
