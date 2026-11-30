@@ -170,7 +170,7 @@ ast_node* nl_parse_literal(parser* p, const str* source) {
             return wrapped_expr;
         }
         case nl_tk_lbrace: return nl_parse_block(p, source, true);
-        case nl_tk_rbrack: return nl_parse_literal_array(p, source);
+        case nl_tk_lbrack: return nl_parse_literal_array(p, source);
         default: break;
     }
 
@@ -201,7 +201,7 @@ ast_node* nl_parse_literal_array(parser* p, const str* source) {
     }
 
     while (!parser_at_eof(p)) {
-        if (parser_consume_of(p, source, (tk_tag[]) { nl_tk_comma }, 1)) {
+        if (!parser_consume_of(p, source, (tk_tag[]) { nl_tk_comma }, 1)) {
             break;
         }
 
@@ -462,14 +462,14 @@ ast_node* nl_parse_expr_access(parser* p, const str* source) {
         return nullptr;
     }
 
-    if (!parser_match(p, (tk_tag[]) { nl_tk_dot }, 1)) {
+    if (!parser_match(p, (tk_tag[]) { nl_tk_dot, nl_tk_lbrack }, 2)) {
         return target_object;
     }
 
     auto access_steps = dynbuf_new(sizeof(part_access), 4, nl_ast_part_access_del);
 
     while (!parser_at_eof(p)) {
-        if (!parser_match(p, (tk_tag[]) { nl_tk_dot }, 1)) {
+        if (!parser_match(p, (tk_tag[]) { nl_tk_dot, nl_tk_lbrack }, 2)) {
             break;
         }
 

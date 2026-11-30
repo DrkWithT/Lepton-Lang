@@ -734,7 +734,7 @@ bcc_result bcc_emit_literal_array(bcc_state* bcc, const ast_node* node, uint16_t
     }
 
     bcc_emit_inst(bcc, nl_op_mk_array, first_reg, last_reg, 0);
-    bcc->top_reg = first_reg + 1;
+    bcc->top_reg = first_reg;
 
     return (bcc_result) {
         .n = first_reg,
@@ -921,9 +921,7 @@ bcc_result bcc_emit_expr_access(bcc_state* bcc, const ast_node* node, uint16_t f
 
         if (access_pos == access_count - 1) {
             if (must_handle_lhs_self) {
-                if (recent_access->is_named) {
-                    break;
-                }
+                break;
             } else if (must_handle_access_call) {
                 // ! IMPORTANT: dupe down most recently accessed object before final access on property calls to ensure placement of a `self` value.
                 bcc_emit_inst(bcc, nl_op_mov_rr, temp_access_base_reg - 1, accessed_object_reg, 0);
@@ -945,7 +943,7 @@ bcc_result bcc_emit_expr_access(bcc_state* bcc, const ast_node* node, uint16_t f
             const auto comp_index_reg = bcc_normalize_to_local_reg(bcc, comp_index_result);
 
             bcc_emit_inst(bcc, nl_op_get_item, temp_access_base_reg, accessed_object_reg, comp_index_reg);
-            bcc->top_reg = accessed_object_reg + 1;
+            bcc->top_reg = temp_access_base_reg + 1;
         }
     }
 
@@ -981,12 +979,12 @@ bcc_result bcc_emit_expr_access(bcc_state* bcc, const ast_node* node, uint16_t f
 
         if (!recent_access->is_named) {
             return (bcc_result) {
-                .n = temp_access_base_reg + 1,
+                .n = temp_access_base_reg,
                 .flags = flags,
                 .cid = bcc->curr_cid,
                 .extra_dest_reg = temp_access_base_reg,
                 .domain = nl_bcc_sym_local_r,
-                .with_extra = true
+                .with_extra = false
             };
         } else {
             return (bcc_result) {
@@ -1246,22 +1244,7 @@ bcc_result bcc_emit_expr_assign(bcc_state* bcc, const ast_node* node, uint16_t f
     const auto src_reg = bcc_normalize_to_local_reg(bcc, src_result);
     const auto dest_reg = dest_result.n;
 
-    if (dest_result.domain == nl_bcc_sym_local_r) {
-        if (assign_runtime_op == nl_op_mov_rr) {
-            bcc_emit_inst(bcc, assign_runtime_op, dest_reg, src_reg, 0);
-        } else {
-            bcc_emit_inst(bcc, assign_runtime_op, dest_reg, dest_reg, src_reg);
-        }
-    } else if (dest_result.domain == nl_bcc_sym_upvalue) {
-        if (assign_runtime_op == nl_op_mov_rr) {
-            bcc_emit_inst(bcc, nl_op_sto_upval, dest_result.n, src_reg, 0);
-        } else {
-            // todo: support upvalue in-place MDAS opcodes...
-            bcc_report_err(bcc, "Compound assignment operators are unsupported for captured names.", bcc->line, bcc->col);
-
-            return bcc_dud_result_v;
-        }
-    } else if (dest_result.with_extra) {
+     if (dest_result.with_extra) {
         if (assign_runtime_op == nl_op_mov_rr) {
             if (dest_result.domain == nl_bcc_sym_prop_key_imm) {
                 bcc_emit_inst(bcc, nl_op_use_ic, nl_bcc_place_ic(bcc, bcc_idle_ic_v), 0, 0);
@@ -1275,6 +1258,21 @@ bcc_result bcc_emit_expr_assign(bcc_state* bcc, const ast_node* node, uint16_t f
             }
         } else {
             bcc_report_err(bcc, "Unsupported: Property compound assignment destination found around here.", bcc->line, bcc->col); // todo: implement emissions of in-place ModMDAS opcodes...
+
+            return bcc_dud_result_v;
+        }
+    } else if (dest_result.domain == nl_bcc_sym_local_r) {
+        if (assign_runtime_op == nl_op_mov_rr) {
+            bcc_emit_inst(bcc, assign_runtime_op, dest_reg, src_reg, 0);
+        } else {
+            bcc_emit_inst(bcc, assign_runtime_op, dest_reg, dest_reg, src_reg);
+        }
+    } else if (dest_result.domain == nl_bcc_sym_upvalue) {
+        if (assign_runtime_op == nl_op_mov_rr) {
+            bcc_emit_inst(bcc, nl_op_sto_upval, dest_result.n, src_reg, 0);
+        } else {
+            // todo: support upvalue in-place MDAS opcodes...
+            bcc_report_err(bcc, "Compound assignment operators are unsupported for captured names.", bcc->line, bcc->col);
 
             return bcc_dud_result_v;
         }
