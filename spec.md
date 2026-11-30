@@ -1,0 +1,170 @@
+## Lepton Specification
+
+### Author
+ - DrkWithT (github)
+
+### Changelog
+ - `0.0.1`: Initial specification drafted.
+
+### Contents
+ 1. [Introduction](#introduction)
+ 2. [Conventions](#conventions)
+ 3. [Types](#types)
+ 4. [Grammar](#grammar)
+ 5. [Expressions](#expressions)
+ 6. [Statements](#statements)
+ 7. [Standard Library](#standard-library)
+
+### Introduction
+
+Many mainstream dynamic scripting languages tend to become bloated in feature creep, not very performant, full of footguns, or clunky in syntax. Sometimes their implementations are not very lightweight.
+
+Enter Lepton. It is a lightweight, dynamic-typed, expression oriented language inspired by Lisp, JavaScript, and C which aims to fulfill a lightweight, performant, and relatively clean syntactical niche for dynamic languages.
+
+The de-facto implementation and specification are very WIP currently.
+
+### Conventions
+
+#### Terms
+
+Metatable: A hybrid structure with an immutable set of named properties and a flexible buffer of values to index.
+
+Prototype: A inherited parent of an object metatable.
+
+Trait: Interchangeable term for a prototype object.
+
+#### Requirements
+
+"must" means that the implementation requires the feature or behavior to be compliant.
+
+"should" is a suggestion for implementation behavior.
+
+"implementation defined" means that a native program that interprets a _Lepton_ program can have custom behavior.
+
+### Types
+
+Nil: A placeholder type with no usable value.
+
+Boolean: A primitive type that can contain `true` or `false` to represent truthiness.
+
+Char: A primitive type that is a small, 8-bit unsigned integer mainly to hold ASCII symbols.
+
+Number: A primitive type that can be a 32-bit signed integer or single-precision float.
+
+String: A primitive type that stores an immutable buffer of ASCII characters.
+
+Metatable: A heap-managed type that maps names to values as properties while holding separate indexable entries from `0` to `UINT16_MAX` maximum. Unlike Python dictionaries or JavaScript objects, property layout is immutable after initialization.
+
+Also, metatables allow singular inheritance of prototype objects which tend to provide methods or inherited properties. The resulting chain of prototypes is called the trait chain. Lookup of named properties bubbles up the chain until a first match is found. Otherwise, the lookup must be an error.
+
+Indexed values, however, have growable storage. Acessing an item out of bounds with an unsigned number will re-allocate the storage to N items. Negative accesses must be an error.
+
+Arrays and Objects also exist in the syntax but are syntactic sugar over metatables. Despite named property groups being immutable, this can be circumvented via [Shape Punning](#shape-punning) to create objects dynamically.
+
+### Grammar
+
+#### Misc.
+```bnf
+DIGIT ::= "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9"
+HEX-DIGIT ::= <DIGIT> | "A" | "B" | "C" | "D" | "E" | "F"
+QUOTE_1 ::= "'"
+QUOTE_2 ::= "\""
+SP = " "
+<letter> ::= <printable ASCII> | "\\" ("x" <HEX-DIGIT>{2} | SP | "t" | "r" | "n" | "v")
+<identifier> ::= <fulfills regex "\w(\w | \d)+">
+<int> ::= DIGIT+
+<number> ::= DIGIT+ "." DIGIT*
+<string> ::= QUOTE_1 <not QUOTE_1> QUOTE_1 | QUOTE_2 <not QUOTE_2> QUOTE_2
+<escaped_string> ::= QUOTE_1 <letter>* QUOTE_1 | QUOTE_2 <letter>* QUOTE_2
+```
+
+#### Expressions
+```bnf
+<primary> ::= "nil" | "true" | "false" | <int> | <number> | <string> | <escaped-string> | <object> | <array> | <cond> | <loop> | <block-expr> | <fun-expr> | ( "dbg" <expr> ) | <pun> | <identifier> | "(" <expr> ")"
+<object> ::= "new" <identifier> "{" ( <tfield> ( "," <tfield> )* )? "}"
+<tfield> ::= <identifier> ":" <expr>
+<array> ::= "[" ( <expr> ( "," <expr> )* ) "]"
+<cond> ::= "cond" "{" ( <case> ( "," <case> )* )? <else-case> "}"
+<case> ::= <expr> ":" <expr>
+<else-case> ::= "else" ":" <expr>
+<loop> ::= "loop" "(" <expr> ";" <expr> ";" <expr> ")" <block>
+<block-expr> ::= "{" <statement>* "}"
+<fun-expr> ::= "fun" "(" ( <identifier> ( "," <identifier> )* )? ")" "->" <expr>
+<pun> ::= "pun" "(" <identifier> "," <expr> ")"
+<access> ::= <primary> ( ( "." <identifier> ) | ( "[" <expr> "]" ) )*
+<call> ::= <access> "(" ( <expr> ( "," <expr> )* )? ")"
+<prefix> ::= ( "?" | "-" | "!" )? <call>
+<coalesce> ::= <prefix> ( "??" <prefix> )*
+<factor> ::= <coalesce> ( ( "%" | "*" | "/" ) <coalesce> )*
+<term> ::= <factor> ( ( "+" | "-" ) <factor> )*
+<compare> ::= <term> ( ( ">" | ">=" | "<"| "<=" ) <term> )*
+<equality> ::= <compare> ( ( "==" | "!=" ) <compare> )*
+<and> ::= <equality> ( "&&" <equality> )*
+<or> ::= <and> ( "||" <and> )*
+<assign> ::= <or> ( ( "=" | "%=" | "*=" | "+=" | "-=" ) <expr> )?
+<expr> ::= <assign>
+```
+
+#### Statements
+```bnf
+<def-stmt> ::= "def" <binding> ( "," <binding> )* ";"
+<binding> ::= <identifier> "=" <expr>
+<abator> ::= <break> | <continue>
+<break> ::= "break" <expr> ";"
+<continue> ::= "continue" <expr> ";"
+<ret> ::= "ret" <expr> ";"
+<expr-stmt> ::= <expr> ";"
+```
+
+### Expressions
+
+#### Debug Unary Expression
+
+The "dbg" unary expression allows interactive breakpoints to be used in a _Lepton_ program. It must evaluate `<expr>` and then prompt the user for a command until yielding the result of `<expr>`.
+
+The overall evaluation must follow these steps:
+ 1. Evaluate `<expr>` as value `V`.
+ 2. Pause with blocking prompt for user input.
+ 3. If an invalid command is entered, repeat step 2.
+ 4. If the command is in the list below, invoke it.
+ 5. Yield `V` upon continuing.
+
+These commands must behave as so:
+ - `bt`: Prints the backtrace of call frames. The output is implementation defined.
+ - `i`: Prints info of the runtime's state. This is implementation defined.
+ - `c`: Continues execution until another debug expression's breakpoint is reached.
+    - The backtrace should show names of each callee except for top-level code.
+ - `q`: Aborts execution of the program.
+
+#### Shape Punning
+
+The "pun" operator creates a new object given an existing "model" object and value `A`. It must follow this algorithm:
+ 1. Assert that `model` is a metatable and that `A` is a metatable. `A` should be an array.
+ 2. Assert that `model` has `N` properties and the array has `N` properties. `N` is an unsigned quantity up to `UINT16_MAX`.
+ 3. Let `S` be the shape / layout of the named property set of `model`.
+ 4. Let `V` be an ordered, flat collection of all values of `A`.
+ 5. Let `T` be a new metatable object with layout `S` and property values `V`.
+    - The indexed storage of `model` _should_ be copied into `T`'s indexed item storage.
+ 6. Return `T`.
+
+### Statements
+
+TBA
+
+### Standard Library
+
+#### Process
+
+TBA
+
+#### Timer
+
+TBA
+
+#### Console
+
+TBA
+
+#### File I/O
+
+TBA
