@@ -31,6 +31,7 @@ My experiment of a more expression-oriented, terse, and dynamic scripting langua
     - Add helper methods for context to support object opcodes. **OK**
     - Add dispatch table entries of and implement handlers for opcodes in VM. **OK**
     - Test methods. **WIP**
+      - Fix callee stack frame layout to be: `self?, callee, locals`
     - Test "clox zoo", object bubble sorting, and then Richards benchmarks.
     - Add GC for objects and closures.
  9. Add module support.
