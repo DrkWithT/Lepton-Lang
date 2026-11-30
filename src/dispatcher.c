@@ -15,6 +15,7 @@ void op_ld_upval(context* c);
 void op_sto_upval(context* c);
 void op_close_upvals(context* c);
 void op_use_ic(context* c);
+void op_mk_array(context* c);
 void op_inst_trait(context* c);
 void op_seal_obj(context* c);
 void op_init_prop(context* c);
@@ -23,7 +24,6 @@ void op_get_prop(context* c);
 void op_set_item(context* c);
 void op_get_item(context* c);
 void op_ref_self(context* c);
-void op_ld_accr(context* c);
 void op_test_nil(context* c);
 void op_neg_num(context* c);
 void op_neg_log(context* c);
@@ -60,6 +60,7 @@ static const nl_op_handler_t op_handlers[] = {
     op_sto_upval,
     op_close_upvals,
     op_use_ic,
+    op_mk_array,
     op_inst_trait,
     op_seal_obj,
     op_init_prop,
@@ -68,7 +69,6 @@ static const nl_op_handler_t op_handlers[] = {
     op_set_item,
     op_get_item,
     op_ref_self,
-    op_ld_accr,
     op_test_nil,
     op_neg_num,
     op_neg_log,
@@ -224,6 +224,27 @@ void op_use_ic(context* c) {
     return dispatch_op(c);
 }
 
+void op_mk_array(context* c) {
+    const uint16_t inc_first_reg = c->ip->a0, inc_last_reg = c->ip->a1;
+
+    auto temp_array_handle = context_create_array(c, c->stack_bp + inc_first_reg, inc_last_reg - inc_first_reg + 1);
+
+    if (temp_array_handle.id == -1) {
+        c->flags = nl_ctxf_err_op;
+
+        return;
+    }
+
+    c->stack_bp[inc_first_reg] = (value) {
+        .n = temp_array_handle.id,
+        .tag = nl_vtag_obj
+    };
+    c->ip++;
+
+    TAILCALL
+    return dispatch_op(c);
+}
+
 void op_inst_trait(context* c) {
     const auto dest_reg = c->ip->a0;
     const auto trait_var_reg = c->ip->a1;
@@ -304,31 +325,45 @@ void op_get_prop(context* c) {
 }
 
 void op_set_item(context* c) {
-    c->flags = nl_ctxf_err_op; // todo: implement
+    const auto dest_array_v = c->stack_bp[c->ip->a0];
+    const auto dest_key_v = c->stack_bp[c->ip->a1];
+    const auto src_v = c->stack_bp[c->ip->a2];
 
-    return;
-}
+    if (!context_set_computed_index(c, dest_array_v, dest_key_v, src_v)) {
+        c->flags = nl_ctxf_err_ref;
 
-void op_get_item(context* c) {
-    c->flags = nl_ctxf_err_op; // todo: implement
+        return;
+    }
 
-    return;
-}
-
-void op_ref_self(context* c) {
-    const auto self_dest_reg = c->ip->a0;
-
-    c->stack_bp[self_dest_reg] = c->stack_bp[0];
     c->ip++;
 
     TAILCALL
     return dispatch_op(c);
 }
 
-void op_ld_accr(context* c) {
+void op_get_item(context* c) {
+    const auto array_v = c->stack_bp[c->ip->a1];
+    const auto key_v = c->stack_bp[c->ip->a2];
+    auto item_ref = context_get_computed_index(c, array_v, key_v);
     const auto dest_reg = c->ip->a0;
 
-    c->stack_bp[dest_reg] = c->accr;
+    if (!item_ref) {
+        c->flags = nl_ctxf_err_ref;
+
+        return;
+    }
+
+    c->stack_bp[dest_reg] = *item_ref;
+    c->ip++;
+
+    TAILCALL
+    return dispatch_op(c);
+}
+
+void op_ref_self(context* c) {
+    const auto self_dest_reg = c->ip->a0;
+
+    c->stack_bp[self_dest_reg] = c->stack_bp[0];
     c->ip++;
 
     TAILCALL

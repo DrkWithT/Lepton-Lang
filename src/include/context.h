@@ -46,7 +46,6 @@ typedef struct nl_context_t {
     ic* icp;            // points to chunk ICs
     value* stack_bp;
     nl_native_t* natives;   // points to buffer of native function pointers
-    value accr;         // return accumulator "register"
     uint32_t stack_sz;
     uint16_t gv_len;    // global value count (determined at bytecode compilation)
     uint16_t gv_cap;    // global value capacity (determined at bytecode compilation)
@@ -67,6 +66,9 @@ bool context_invoke_with(context* c, value callee, uint16_t result_reg);
 [[nodiscard]]
 entity_handle_mut context_create_with_trait(context* c, value trait_v, uint16_t initial_named_props_n);
 
+[[nodiscard]]
+entity_handle_mut context_create_array(context* c, const value* window, uint16_t length);
+
 void context_seal_object(context* c, value object_v);
 
 void context_init_property(context* c, value object_v, uint16_t key_id, value initial_v);
@@ -78,10 +80,10 @@ bool context_set_property(context* c, value object_v, uint16_t key_id, value v);
 value* context_get_property(context* c, value object_v, uint16_t key_id);
 
 [[nodiscard]]
-bool context_set_computed_property(context* c, value object_v, value key_v, value v);
+bool context_set_computed_index(context* c, value object_v, value key_v, value v);
 
 [[nodiscard]]
-value* context_get_computed_property(context* c, value object_v, value key_v);
+const value* context_get_computed_index(const context* c, value object_v, value key_v);
 
 [[nodiscard]]
 bool context_convert_to_bool(const context* c, value v);

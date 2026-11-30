@@ -20,6 +20,9 @@ static constexpr part_access nl_invalid_part_access_v = {
 
 
 [[nodiscard]]
+ast_node* nl_parse_literal_array(parser* p, const str* source);
+
+[[nodiscard]]
 ast_node* nl_parse_new_table(parser* p, const str* source);
 
 [[nodiscard]]
@@ -167,6 +170,7 @@ ast_node* nl_parse_literal(parser* p, const str* source) {
             return wrapped_expr;
         }
         case nl_tk_lbrace: return nl_parse_block(p, source, true);
+        case nl_tk_rbrack: return nl_parse_literal_array(p, source);
         default: break;
     }
 
@@ -180,7 +184,56 @@ ast_node* nl_parse_literal(parser* p, const str* source) {
 // ! JS holed arrays are DISGUSTING, so Neu will disallow shit like `[,,,,]`
 [[nodiscard]]
 ast_node* nl_parse_literal_array(parser* p, const str* source) {
-    return nullptr; // todo: as stated in README
+    parser_consume(p, source); // ? eat prechecked '['
+
+    dynbuf item_exprs = dynbuf_new(sizeof(ast_node), 4, ast_node_del);
+
+    if (!parser_consume_of(p, source, (tk_tag[]) { nl_tk_rbrack }, 1)) {
+        auto first_item = nl_parse_next(p, source, true);
+
+        if (!first_item) {
+            dynbuf_del(&item_exprs);
+
+            return nullptr;
+        }
+
+        dynbuf_push(&item_exprs, first_item);
+    }
+
+    while (!parser_at_eof(p)) {
+        if (parser_consume_of(p, source, (tk_tag[]) { nl_tk_comma }, 1)) {
+            break;
+        }
+
+        auto next_item = nl_parse_next(p, source, true);
+
+        if (!next_item) {
+            dynbuf_del(&item_exprs);
+
+            return nullptr;
+        }
+
+        dynbuf_push(&item_exprs, next_item);
+    }
+
+    if (!parser_consume_of(p, source, (tk_tag[]) { nl_tk_rbrack }, 1)) {
+        parser_report_mini_error(p, p->curr.line, p->curr.col, "Expected ']' ending array literal here.");
+        
+        if (p->curr.tag == nl_tk_eof) {
+            fprintf(stdout, "\n\tnote: unexpected EOF\n");
+        }
+
+        dynbuf_del(&item_exprs);
+
+        return nullptr;
+    }
+
+    return nl_make_ast_ptr((ast_node) {
+        .data.arr = {
+            .items = item_exprs
+        },
+        .tag = nl_ast_literal_array
+    });
 }
 
 [[nodiscard]]
@@ -238,7 +291,11 @@ ast_node* nl_parse_new_table(parser* p, const str* source) {
 
     if (!parser_consume_of(p, source, (tk_tag[]) { nl_tk_lbrace }, 1)) {
         dynbuf_del(&initial_fields);
-        parser_report_mini_error(p, p->curr.line, p->curr.col, "");
+        parser_report_mini_error(p, p->curr.line, p->curr.col, "Expected '{' starting object here.");
+
+        if (p->curr.tag == nl_tk_eof) {
+            fprintf(stdout, "\n\tnote: unexpected EOF\n");
+        }
 
         return nullptr;
     }
@@ -268,6 +325,12 @@ ast_node* nl_parse_new_table(parser* p, const str* source) {
     }
 
     if (!parser_consume_of(p, source, (tk_tag[]) { nl_tk_rbrace }, 1)) {
+        parser_report_mini_error(p, p->curr.line, p->curr.col, "Expected '}' for object literal here.");
+        
+        if (p->curr.tag == nl_tk_eof) {
+            fprintf(stdout, "\n\tnote: unexpected EOF\n");
+        }
+
         dynbuf_del(&initial_fields);
 
         return nullptr;
@@ -357,26 +420,24 @@ ast_node* nl_parse_expr_func(parser* p, const str* source) {
 // ! <partial-access> ("." ( <identifier> | <literal / primary> ))*
 [[nodiscard]]
 part_access nl_parse_partial_access(parser* p, const str* source) {
-    if (!parser_consume_of(p, source, (tk_tag[]) { nl_tk_dot }, 1)) {
-        parser_report_mini_error(p, p->curr.line, p->curr.col, "Expected '.' in property access here.");
+    if (parser_consume_of(p, source, (tk_tag[]) { nl_tk_dot }, 1)) {
+        if (!parser_consume_of(p, source, (tk_tag[]) { nl_tk_identifier }, 1)) {
+            return nl_invalid_part_access_v;
+        }
 
-        return nl_invalid_part_access_v;
-    }
-
-    if (parser_consume_of(p, source, (tk_tag[]) { nl_tk_identifier }, 1)) {
         return (part_access) {
             .data.name_tk = p->prev,
             .is_named = true
         };
-    } else if (parser_consume_of(p, source, (tk_tag[]) { nl_tk_lparen }, 1)) {
+    } else if (parser_consume_of(p, source, (tk_tag[]) { nl_tk_lbrack }, 1)) {
         auto temp_comp_key = nl_parse_next(p, source, true);
 
         if (!temp_comp_key) {
             return nl_invalid_part_access_v;
         }
 
-        if (!parser_consume_of(p, source, (tk_tag[]) { nl_tk_rparen }, 1)) {
-            parser_report_mini_error(p, p->curr.line, p->curr.col, "Expected closing ')' in computed property access.");
+        if (!parser_consume_of(p, source, (tk_tag[]) { nl_tk_rbrack}, 1)) {
+            parser_report_mini_error(p, p->curr.line, p->curr.col, "Expected closing ']' in computed index access.");
 
             return nl_invalid_part_access_v;
         }
@@ -386,7 +447,7 @@ part_access nl_parse_partial_access(parser* p, const str* source) {
             .is_named = false
         };
     } else {   
-        parser_report_mini_error(p, p->curr.line, p->curr.col, "Expected a property name or computed expression after the '.' here.");
+        parser_report_mini_error(p, p->curr.line, p->curr.col, "Expected a property name or indexed slot here.");
 
         return nl_invalid_part_access_v;
     }

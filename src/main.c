@@ -61,7 +61,7 @@ bool neu_native_assert(context* c, uint8_t arg_count) {
         return false;
     }
 
-    c->accr = (value) { .b = 0, .tag = nl_vtag_nil };
+    c->stack_bp[0] = (value) { .b = 0, .tag = nl_vtag_nil };
 
     return true;
 }

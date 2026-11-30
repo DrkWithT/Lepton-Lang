@@ -199,7 +199,6 @@ context context_new(program pg, size_t shape_capacity) {
         .icp = vm_initial_icp,
         .stack_bp = vm_stack_buf,
         .natives = pg.natives,
-        .accr = { .b = 0, .tag = nl_vtag_nil },
         .stack_sz = nl_default_stack_size,
         .gv_cap = pg.gv_cap,
         .gv_len = pg.gv_len,
@@ -340,6 +339,26 @@ entity_handle_mut context_create_with_trait(context* c, value trait_v, uint16_t 
         .prop_cap = initial_named_props_n,
         .item_n = 0,
         .item_cap = 4
+    };
+
+    return ent_pool_add(&c->pool_o, &temp_object);
+}
+
+[[nodiscard]]
+entity_handle_mut context_create_array(context* c, const value* window, uint16_t length) {
+    NL_ALLOC_N(length, value, temp_item_buf, __FILE__, __LINE__)
+
+    memcpy(temp_item_buf, window, sizeof(value) * length);
+
+    metatable temp_object = {
+        .pvals = nullptr,
+        .ivals = temp_item_buf,
+        .shape_id = 0,
+        .proto_obj_id = -1,
+        .prop_n = 0,
+        .prop_cap = 0,
+        .item_n = length,
+        .item_cap = length
     };
 
     return ent_pool_add(&c->pool_o, &temp_object);
@@ -504,13 +523,33 @@ value* context_get_property(context* c, value object_v, uint16_t key_id) {
 }
 
 [[nodiscard]]
-bool context_set_computed_property(context* c, value object_v, value key_v, value v) {
-    return false; // todo: implement
+bool context_set_computed_index(context* c, value object_v, value key_v, value v) {
+    metatable* const target_object = (object_v.tag == nl_vtag_obj)
+        ? ent_pool_get_mut_unchecked(&c->pool_o, object_v.n).p
+        : nullptr;
+    const auto index = context_convert_to_i32(c, key_v);
+
+    if (!target_object || index < 0 || index >= target_object->item_n) {
+        return false;
+    }
+
+    target_object->ivals[index] = v;
+
+    return true;
 }
 
 [[nodiscard]]
-value* context_get_computed_property(context* c, value object_v, value key_v) {
-    return nullptr; // todo: implement
+const value* context_get_computed_index(const context* c, value object_v, value key_v) {
+    const metatable* const target_object = (object_v.tag == nl_vtag_obj)
+        ? ent_pool_get_unchecked(&c->pool_o, object_v.n).p
+        : nullptr;
+    const auto index = context_convert_to_i32(c, key_v);
+
+    if (!target_object || index < 0 || index >= target_object->item_n) {
+        return nullptr;
+    }
+
+    return &target_object->ivals[index];
 }
 
 [[nodiscard]]
