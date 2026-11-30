@@ -88,6 +88,8 @@ bool driver_exec_bc(driver* d, program* pg) {
 
     const auto run_status_flags = nl_execute_with_context(&ctx);
 
+    context_del(&ctx);
+
     return (run_status_flags & nl_ctxf_ok) != 0;
 }
 

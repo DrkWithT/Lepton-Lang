@@ -212,7 +212,7 @@ void bcc_patch_cond_jump(bcc_state* bcc, uint16_t target_ip, uint16_t dest_ipos)
     auto curr_chunk = (chunk*) dynbuf_get_mut(&bcc->chunks, bcc->curr_cid);
     const op checked_opcode = curr_chunk->bc[target_ip].o;
 
-    if (checked_opcode == nl_op_jmp_if || checked_opcode == nl_op_jmp_else) {
+    if (checked_opcode == nl_op_jmp_if || checked_opcode == nl_op_jmp_else || checked_opcode == nl_op_jmp_not_nil) {
         // ? These offsets encode the u16 in operand `a1`: the absolute IP
         curr_chunk->bc[target_ip].a1 = dest_ipos;
     }
@@ -1391,7 +1391,7 @@ bcc_result bcc_emit_loop(bcc_state* bcc, const ast_node* node, uint16_t flags) {
     const ast_node* const loop_body = loop_node->body;
 
     const auto loop_expr_flags = bcc_flag_unset_n(flags, (uint16_t[]) { nl_bcc_cf_in_of_lhs }, 1);
-    const auto loop_temp_reg = ++bcc->top_reg;
+    const auto loop_temp_reg = bcc->top_reg;
 
     const auto loop_initial_result = bcc_emit_next(bcc, loop_initial, loop_expr_flags);
     if (!bcc_flag_check_n(loop_initial_result.flags, (uint16_t[]) { nl_bcc_cf_ok }, 1)) {

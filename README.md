@@ -30,18 +30,18 @@ My experiment of a more expression-oriented, terse, and dynamic scripting langua
     - Add BCC support for new expressions. **OK**
     - Add helper methods for context to support object opcodes. **OK**
     - Add dispatch table entries of and implement handlers for opcodes in VM. **OK**
-    - Test methods. **WIP**
-      - Fix callee stack frame layout to be: `self?, callee, locals`
-    - Test "clox zoo", object bubble sorting, and then Richards benchmarks.
+    - Test methods. **OK**
+    - Add array metatable support. **WIP**
+    - Add "shape punning" for flat arrays.
     - Add GC for objects and closures.
+    - Test "clox zoo", object bubble sorting, and then Richards benchmarks.
  9. Add module support.
     - Add parsing support for modules which combines all their ASTs into 1 TU & stores sources to IDs... Each module knows its source.
       - Also support `module "name";` decls.
     - Refactor compilation logic for modules:
       - Fix AST unit to support source map and source IDs per AST node.
       - Fix BCC to handle source mappings.
- 11. Add polyfills for `List`.
- 12. Test further on larger scripts.
+ 10. Add stdlib??
 
 ### Other Notes
 The first few commits are larger since I forgot to create the repo initially & I had to compensate with retroactive commits. No AI was used.

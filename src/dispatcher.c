@@ -402,6 +402,9 @@ void op_neg_num(context* c) {
         .tag = nl_vtag_num
     };
     c->ip++;
+
+    TAILCALL
+    return dispatch_op(c);
 }
 
 void op_neg_log(context* c) {
