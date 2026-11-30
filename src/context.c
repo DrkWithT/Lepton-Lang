@@ -19,7 +19,8 @@ constexpr uint16_t nl_ic_leeways[] = {
 };
 
 typedef int32_t(*nl_ic_resolver_t)(const ic* cache, int32_t reciever_shape_id);
-typedef void (*nl_ic_adaptor_t)(ic* cache);
+typedef void(*nl_ic_adaptor_t)(ic* cache);
+typedef void(*nl_ic_updater_t)(ic* cache, int32_t reciever_shape_id, int32_t offset, int32_t object_id);
 
 [[nodiscard]]
 NL_CXX_INLINE int32_t nl_ic_lookup_idle_or_dead(const ic* cache, int32_t reciever_shape_id) {
@@ -65,6 +66,29 @@ void nl_ic_promote_mono(ic* cache) {
 
 void nl_ic_retire([[maybe_unused]] ic* cache) {}
 
+NL_CXX_INLINE void nl_ic_update_idle(ic* cache, int32_t reciever_shape_id, int32_t offset, int32_t object_id) {
+    cache->shape_ids[0] = reciever_shape_id;
+    cache->obj_offsets[0] = offset;
+    cache->recv_ids[0] = object_id;
+}
+
+NL_CXX_INLINE void nl_ic_update_mono(ic* cache, int32_t reciever_shape_id, int32_t offset, int32_t object_id) {
+    cache->shape_ids[0] = reciever_shape_id;
+    cache->obj_offsets[0] = offset;
+    cache->recv_ids[0] = object_id;
+}
+
+NL_CXX_INLINE void nl_ic_update_poly(ic* cache, int32_t reciever_shape_id, int32_t offset, int32_t object_id) {
+    // ! Poor man's KEY % IC_ENTRY_WINDOW bucketing for a poly IC will cheaply "pseudo-randomize" placement of an updated entry to hit later.
+    const auto bucket = reciever_shape_id & 3;
+
+    cache->shape_ids[bucket] = reciever_shape_id;
+    cache->obj_offsets[bucket] = offset;
+    cache->recv_ids[bucket] = object_id;
+}
+
+NL_CXX_INLINE void nl_ic_update_dead([[maybe_unused]] ic* cache, [[maybe_unused]] int32_t reciever_shape_id, [[maybe_unused]] int32_t offset, [[maybe_unused]] int32_t object_id) {}
+
 static const nl_ic_resolver_t nl_ic_resolvers[] = {
     [nl_ics_idle] = nl_ic_lookup_idle_or_dead,
     [nl_ics_mono] = nl_ic_lookup_mono,
@@ -79,6 +103,12 @@ static const nl_ic_adaptor_t nl_ic_adaptors[] = {
     [nl_ics_dead] = nl_ic_retire,
 };
 
+static const nl_ic_updater_t nl_ic_updaters[] = {
+    [nl_ics_idle] = nl_ic_update_idle,
+    [nl_ics_mono] = nl_ic_update_mono,
+    [nl_ics_poly] = nl_ic_update_poly,
+    [nl_ics_dead] = nl_ic_update_dead,
+};
 
 
 [[nodiscard]]
@@ -135,6 +165,8 @@ context context_new(program pg, size_t shape_capacity) {
     }
 
     NL_ALLOC_N(nl_default_stack_size, value, vm_stack_buf, __FILE__, __LINE__)
+    vm_stack_buf[0] = (value) { .b = 0, .tag = nl_vtag_nil };
+    vm_stack_buf[1] = (value) { .b = 0, .tag = nl_vtag_nil };
 
     auto frame_stack = dynbuf_new(sizeof(context_frame), nl_default_max_scope_depth, dud_deleter);
 
@@ -146,7 +178,6 @@ context context_new(program pg, size_t shape_capacity) {
             .caller_icaches = nullptr,
             .caller_stack_base = vm_stack_buf,
             .closure_id = -1,
-            .self_obj_id = -1,
             .cid = pg.entry_cid
         };
 
@@ -216,7 +247,7 @@ upvalue context_mk_upvalue_from(context* c, uint16_t uv_cid, uint16_t uv_reg_slo
     }
 
     return (upvalue) {
-        .ref = frame_it->caller_stack_base + uv_reg_slot,
+        .ref = frame_it->caller_stack_base + 2 + uv_reg_slot,
         .v = { .b = 0, .tag = nl_vtag_nil },
         .cid = frame_it->cid,
         .id = uv_reg_slot,
@@ -258,30 +289,25 @@ value context_try_closurify(context* c, uint16_t chunk_id) {
     };
 }
 
-bool context_try_invoke(context* c, value callee, int32_t maybe_self_id, uint16_t ret_reg) {
-    if (callee.tag != nl_vtag_closure) {
+bool context_invoke_with(context* c, value callee, uint16_t result_reg) {
+    const chunk* const caller_chunk = dynbuf_get_unchecked(&c->chunks, ((const context_frame*) dynbuf_last_unchecked(&c->frames))->cid);
+    closure* target_closure = ent_pool_get_mut(&c->pool_c,
+        callee.tag == nl_vtag_closure ? callee.n : -1
+    ).p;
+
+    if (!target_closure) {
         return false;
     }
 
-    const chunk* const caller_chunk = dynbuf_get_unchecked(&c->chunks, ((const context_frame*) dynbuf_last_unchecked(&c->frames))->cid);
-    closure* target_closure = ent_pool_get_mut_unchecked(&c->pool_c, callee.n).p;
-
-    {
-        context_frame target_frame = {
-            .caller_base_ip = c->base_ip,
-            // ! IMPORTANT: skip next 2 u16 operands of current call-opcode in the caller to avoid misinterpretation
-            .caller_ip = c->ip + 1,
-            .caller_kp = c->kp,
-            .caller_icaches = c->icp,
-            .caller_stack_base = c->stack_bp,
-            .closure_id = callee.n,
-            // ! IMPORTANT: Set dud ID for non-methods only.
-            .self_obj_id = maybe_self_id,
-            .cid = target_closure->cid
-        };
-
-        dynbuf_push(&c->frames, &target_frame);
-    }
+    dynbuf_push(&c->frames, &(context_frame) {
+        .caller_base_ip = c->base_ip,
+        .caller_ip = c->ip + 1,
+        .caller_kp = c->kp,
+        .caller_icaches = c->icp,
+        .caller_stack_base = c->stack_bp,
+        .closure_id = callee.n,
+        .cid = target_closure->cid
+    });
 
     chunk* target_chunk = dynbuf_get_mut_unchecked(&c->chunks, target_closure->cid);
 
@@ -289,7 +315,7 @@ bool context_try_invoke(context* c, value callee, int32_t maybe_self_id, uint16_
     c->ip = target_chunk->bc;
     c->kp = target_chunk->kd;
     c->icp = target_chunk->icv;
-    c->stack_bp = c->stack_bp + ret_reg + 2;
+    c->stack_bp = c->stack_bp + result_reg;
 
     return true;
 }
@@ -317,40 +343,6 @@ entity_handle_mut context_create_with_trait(context* c, value trait_v, uint16_t 
     };
 
     return ent_pool_add(&c->pool_o, &temp_object);
-}
-
-[[nodiscard]]
-bool context_try_invoke_method(context* c, value caller_obj, int16_t prop_method_id, uint16_t ret_reg) {
-    if (caller_obj.tag != nl_vtag_obj) {
-        return false;
-    }
-
-    ic* const buddy_ic = &c->icp[c->curr_ic_id];
-    metatable* const target_object = ent_pool_get_mut_unchecked(&c->pool_o, caller_obj.n).p;
-    const auto object_id = caller_obj.n;
-    const auto object_shape_id = target_object->shape_id;
-    const auto ic_result_offset = context_lookup_ic(buddy_ic, object_shape_id);
-
-    // ! IC Hits, so we're in "La La Land". Just use the cached offset according to the object's layout vs. a full shape lookup.
-    if (ic_result_offset != nl_ic_dud_offset) {
-        return context_try_invoke(c, target_object->pvals[ic_result_offset], object_id, ret_reg - 2);
-    }
-
-    // ! Otherwise, we need to update the now invalidated IC with this fresh miss as entry 1. This LRU behavior MAY avoid future unlucky property lookups.
-    const shape* const target_shape = shm_get_shape_unchecked(&c->shapes, object_shape_id);
-    const auto prop_entry = context_lookup_shape_slot(target_shape, prop_method_id);
-
-    if (!prop_entry) {
-        return false;
-    }
-
-    const auto prop_offset = prop_entry->offset;
-
-    buddy_ic->shape_ids[0] = object_shape_id;
-    buddy_ic->obj_offsets[0] = prop_offset;
-    buddy_ic->recv_ids[0] = object_id;
-
-    return context_try_invoke(c, target_object->pvals[prop_offset], object_id, ret_reg - 2);
 }
 
 void context_seal_object(context* c, value object_v) {
@@ -431,32 +423,40 @@ bool context_set_property(context* c, value object_v, uint16_t key_id, value v) 
     }
 
     ic* const buddy_ic = &c->icp[c->curr_ic_id];
-    metatable* const target_object = ent_pool_get_mut_unchecked(&c->pool_o, object_v.n).p;
+    metatable* target_object = ent_pool_get_mut_unchecked(&c->pool_o, object_v.n).p;
     const auto object_id = object_v.n;
     const auto object_shape_id = target_object->shape_id;
     const auto ic_result_offset = context_lookup_ic(buddy_ic, object_shape_id);
 
     // ! IC Hits, so we're in "La La Land". Just use the cached offset according to the object's layout vs. a full shape lookup.
     if (ic_result_offset != nl_ic_dud_offset) {
+        target_object = ent_pool_get_mut_unchecked(&c->pool_o, buddy_ic->recv_ids[ic_result_offset]).p;
         target_object->pvals[ic_result_offset] = v;
 
         return true;
     }
 
     // ! Otherwise, we need to update the now invalidated IC with this fresh miss as entry 1. This LRU behavior MAY avoid future unlucky property lookups.
-    const shape* const target_shape = shm_get_shape_unchecked(&c->shapes, object_shape_id);
-    const auto prop_entry = context_lookup_shape_slot(target_shape, key_id);
+    // ! IMPORTANT: Because prototypes are fixed and inaccessible from the language level AND objects are sealed on creation, the prototype chains of every object are always consistent. A shape of a polymorphic object will always correspond to the same prototype chain, so we can cache the youngest child object's shape 1-to-1 to the reciever (prototype) and its offset.
+    int32_t found_shape_id = object_shape_id, found_offset = -1, found_recv_object_id = object_id;
+    
+    // ! Walk up sealed prototype chain of object for the new 
+    for (; target_object != nullptr; target_object = ent_pool_get_mut(&c->pool_o, target_object->proto_obj_id).p) {
+        const shape* target_shape = shm_get_shape_unchecked(&c->shapes, target_object->shape_id);
+        const shape_ent* target_entry = context_lookup_shape_slot(target_shape, key_id);
 
-    if (!prop_entry) {
-        return false;
+        if (target_entry != nullptr) {
+            found_shape_id = target_entry->key_sid; // shape ID key
+            found_offset = target_entry->offset;
+            break;
+        }
+
+        found_recv_object_id = target_object->proto_obj_id;
     }
 
-    const auto prop_offset = prop_entry->offset;
+    target_object->pvals[found_offset] = v;
 
-    target_object->pvals[prop_offset] = v;
-    buddy_ic->shape_ids[0] = object_shape_id;
-    buddy_ic->obj_offsets[0] = prop_offset;
-    buddy_ic->recv_ids[0] = object_id;
+    nl_ic_updaters[buddy_ic->state](buddy_ic, found_shape_id, found_offset, found_recv_object_id);
 
     return true;
 }
@@ -468,31 +468,39 @@ value* context_get_property(context* c, value object_v, uint16_t key_id) {
     }
 
     ic* const buddy_ic = &c->icp[c->curr_ic_id];
-    metatable* const target_object = ent_pool_get_mut_unchecked(&c->pool_o, object_v.n).p;
+    metatable* target_object = ent_pool_get_mut_unchecked(&c->pool_o, object_v.n).p;
     const auto object_id = object_v.n;
     const auto object_shape_id = target_object->shape_id;
     const auto ic_result_offset = context_lookup_ic(buddy_ic, object_shape_id);
 
     // ! IC Hits, so we're in "La La Land". Just use the cached offset according to the object's layout vs. a full shape lookup.
     if (ic_result_offset != nl_ic_dud_offset) {
+        target_object = ent_pool_get_mut_unchecked(&c->pool_o, buddy_ic->recv_ids[ic_result_offset]).p;
+
         return &target_object->pvals[ic_result_offset];
     }
 
     // ! Otherwise, we need to update the now invalidated IC with this fresh miss as entry 1. This LRU behavior MAY avoid future unlucky property lookups.
-    const shape* const target_shape = shm_get_shape_unchecked(&c->shapes, object_shape_id);
-    const auto prop_entry = context_lookup_shape_slot(target_shape, key_id);
+    // ! IMPORTANT: Because prototypes are fixed and inaccessible from the language level AND objects are sealed on creation, the prototype chains of every object are always consistent. A shape of a polymorphic object will always correspond to the same prototype chain, so we can cache the youngest child object's shape 1-to-1 to the reciever (prototype) and its offset.
+    int32_t found_shape_id = object_shape_id, found_offset = -1, found_recv_object_id = object_id;
+    
+    // ! Walk up sealed prototype chain of object for the new 
+    for (; target_object != nullptr; target_object = ent_pool_get_mut(&c->pool_o, target_object->proto_obj_id).p) {
+        const shape* target_shape = shm_get_shape_unchecked(&c->shapes, target_object->shape_id);
+        const shape_ent* target_entry = context_lookup_shape_slot(target_shape, key_id);
 
-    if (!prop_entry) {
-        return nullptr;
+        if (target_entry != nullptr) {
+            found_shape_id = target_entry->key_sid; // shape ID key
+            found_offset = target_entry->offset;
+            break;
+        }
+
+        found_recv_object_id = target_object->proto_obj_id;
     }
 
-    const auto prop_offset = prop_entry->offset;
+    nl_ic_updaters[buddy_ic->state](buddy_ic, found_shape_id, found_offset, found_recv_object_id);
 
-    buddy_ic->shape_ids[0] = object_shape_id;
-    buddy_ic->obj_offsets[0] = prop_offset;
-    buddy_ic->recv_ids[0] = object_id;
-
-    return &target_object->pvals[prop_offset];
+    return &target_object->pvals[found_offset];
 }
 
 [[nodiscard]]
@@ -558,19 +566,21 @@ bool context_test_equality(const context* c, value lhs, value rhs) {
 
 [[nodiscard]]
 const value* context_get_upvalue(const context* c, uint16_t uv_id) {
-    const closure* const callee = ent_pool_get_unchecked(&c->pool_c, ((const context_frame*) dynbuf_last_unchecked(&c->frames))->closure_id).p;
+    // ! CALLEE values should be just above the CALLEE_BP (SELF).
+    const closure* const callee = ent_pool_get_unchecked(&c->pool_c, c->stack_bp[1].n).p;
 
     return callee->upvals[uv_id].ref;
 }
 
 void context_set_upvalue(context* c, uint16_t uv_id, value v) {
-    closure* const callee = ent_pool_get_mut(&c->pool_c, ((const context_frame*) dynbuf_last_unchecked(&c->frames))->closure_id).p;
+    // ! CALLEE values should be just above the CALLEE_BP (SELF).
+    closure* const callee = ent_pool_get_mut(&c->pool_c, c->stack_bp[1].n).p;
 
     callee->upvals[uv_id].ref[0] = v;
 }
 
-void context_close_upvalues(context* c, int32_t closure_id) {
-    closure* const callee = ent_pool_get_mut_unchecked(&c->pool_c, closure_id).p;
+void context_close_upvalues(context* c) {
+    closure* const callee = ent_pool_get_mut_unchecked(&c->pool_c, c->stack_bp[1].n).p;
 
     if (callee->persist || !callee->upvals) {
         return;

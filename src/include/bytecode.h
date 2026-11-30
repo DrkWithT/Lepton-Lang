@@ -56,7 +56,6 @@ typedef enum nl_op_t : uint8_t {
     nl_op_mk_closure,   // mk_closure dest, <chunk-ID>
     nl_op_call,         // call dest-result-reg, func-reg // todo: use dest-result-reg as BP
     nl_op_call_n,       // call_native native-id-imm argc -> `accr`
-    nl_op_call_method,  // call_method dest-result-reg, this-reg, func-name-id-imm // todo: use dest-result-reg as BP
     nl_op_ret,          // ret src
 } op;
 

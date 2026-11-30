@@ -45,7 +45,6 @@ void op_jmp(context* c);
 void op_mk_closure(context* c);
 void op_call(context* c);
 void op_call_n(context* c);
-void op_call_method(context* c);
 void op_ret(context* c);
 
 static const nl_op_handler_t op_handlers[] = {
@@ -91,7 +90,6 @@ static const nl_op_handler_t op_handlers[] = {
     op_mk_closure,
     op_call,
     op_call_n,
-    op_call_method,
     op_ret,
 };
 
@@ -211,15 +209,7 @@ void op_sto_upval(context* c) {
 }
 
 void op_close_upvals(context* c) {
-    const auto callee_closure_id = ((context_frame*) dynbuf_last_mut(&c->frames))->closure_id;
-
-    if (callee_closure_id == -1) {
-        c->flags = nl_ctxf_err_op;
-
-        return;
-    }
-
-    context_close_upvalues(c, callee_closure_id);
+    context_close_upvalues(c);
     c->ip++;
 
     TAILCALL
@@ -328,10 +318,7 @@ void op_get_item(context* c) {
 void op_ref_self(context* c) {
     const auto self_dest_reg = c->ip->a0;
 
-    c->stack_bp[self_dest_reg] = (value) {
-        .n = ((const context_frame*) dynbuf_last_unchecked(&c->frames))->self_obj_id,
-        .tag = nl_vtag_obj
-    };
+    c->stack_bp[self_dest_reg] = c->stack_bp[0];
     c->ip++;
 
     TAILCALL
@@ -650,10 +637,7 @@ void op_mk_closure(context* c) {
 }
 
 void op_call(context* c) {
-    const auto callee_v = c->stack_bp[c->ip->a1];
-
-    // ! IMPORTANT: Continue at this caller after the callee runs (+ 2 to skip the operand data).
-    if (!context_try_invoke(c, callee_v, -1, c->ip->a0)) {
+    if (!context_invoke_with(c, c->stack_bp[c->ip->a1], c->ip->a0)) {
         c->flags = nl_ctxf_err_ref;
 
         return;
@@ -665,7 +649,8 @@ void op_call(context* c) {
 
 void op_call_n(context* c) {
     const auto n_fun = c->natives[c->ip->a0];
-    const uint8_t n_argc = c->ip->a1; // ! UH OH: decide if narrowing the u16 to a u8 is ok for now... this may cause bugs later!
+    // ! UH OH: decide if narrowing the u16 to a u8 is ok for now... this may cause bugs later!
+    const uint8_t n_argc = c->ip->a1;
 
     if (!n_fun(c, n_argc)) {
         c->flags = nl_ctxf_err_op;
@@ -679,33 +664,13 @@ void op_call_n(context* c) {
     return dispatch_op(c);
 }
 
-void op_call_method(context* c) {
-    const auto self_object_reg = c->stack_bp[c->ip->a1];
-
-    if (!context_try_invoke_method(c,
-        self_object_reg,    // caller's object
-        c->ip->a2,      // property name ID
-        c->ip->a0              // return-to register in caller
-    )) {
-        c->flags = nl_ctxf_err_op;
-
-        return;
-    }
-
-    TAILCALL
-    return dispatch_op(c);
-}
-
 void op_ret(context* c) {
     const context_frame* callee_frame = dynbuf_last_unchecked(&c->frames);
     const value result_v = c->stack_bp[c->ip->a0];
 
-    // ! IMPORTANT: yield temp result value in 0th register which equals BCC reserved result register at CALLEE_BP - 2 = CALLEE_FN_REG + 1.
-    if (callee_frame->self_obj_id == -1) {
-        c->stack_bp[-2] = result_v; // TODO: simplify branch here... methods return differently vs. procs.
-    } else {
-        c->stack_bp[0] = result_v;
-    }
+    // ! IMPORTANT: yield temp result value in 0th register which equals BCC reserved result register at CALLEE_BP. Again, the frame layout is `self?, callee, locals...`
+    c->stack_bp[0] = result_v;
+
     c->base_ip = callee_frame->caller_base_ip;
     c->ip = callee_frame->caller_ip;
     c->kp = callee_frame->caller_kp;

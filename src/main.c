@@ -43,8 +43,8 @@ const lex_item neu_lexical_specials[] = {
 };
 
 bool neu_native_assert(context* c, uint8_t arg_count) {
-    const auto tested_value = c->stack_bp[0];
-    const auto failure_msg = c->stack_bp[1];
+    const auto tested_value = c->stack_bp[2];
+    const auto failure_msg = c->stack_bp[3];
 
     if (tested_value.tag != nl_vtag_bool || tested_value.b != 0x01) {
         const auto msg_string_handle = ent_pool_get(&c->pool_s, failure_msg.n);

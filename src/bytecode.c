@@ -49,7 +49,6 @@ static const char* const bc_opcode_names_v[] = {
     "mk_closure",
     "call",
     "call_n",
-    "call_method",
     "ret",
 };
 
@@ -249,7 +248,6 @@ void chunk_output(FILE* os, const chunk* c) {
             case nl_op_mk_closure: inst_output(os, chunk_bc + bc_byte_pos, 2); break;
             case nl_op_call: inst_output(os, chunk_bc + bc_byte_pos, 2); break;
             case nl_op_call_n: inst_output(os, chunk_bc + bc_byte_pos, 2); break;
-            case nl_op_call_method: inst_output(os, chunk_bc + bc_byte_pos, 3); break;
             case nl_op_ret: inst_output(os, chunk_bc + bc_byte_pos, 1); break;
             default: fprintf(os, "(unknown op)"); return;
         }

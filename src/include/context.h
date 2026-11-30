@@ -20,8 +20,7 @@ typedef struct nl_context_frame_t {
     const value* caller_kp;
     ic* caller_icaches;
     value* caller_stack_base;
-    int32_t closure_id;
-    int32_t self_obj_id;
+    int32_t closure_id; // todo: replace with `value closure;`
     uint16_t cid;
 } context_frame;
 
@@ -63,9 +62,7 @@ void context_del(context* c);
 [[nodiscard]]
 value context_try_closurify(context* c, uint16_t chunk_id);
 
-bool context_try_invoke(context* c, value callee, int32_t maybe_self_id, uint16_t ret_reg);
-
-bool context_try_invoke_method(context* c, value caller_obj, int16_t prop_method_id, uint16_t ret_reg);
+bool context_invoke_with(context* c, value callee, uint16_t result_reg);
 
 [[nodiscard]]
 entity_handle_mut context_create_with_trait(context* c, value trait_v, uint16_t initial_named_props_n);
@@ -103,4 +100,4 @@ const value* context_get_upvalue(const context* c, uint16_t id);
 
 void context_set_upvalue(context* c, uint16_t id, value v);
 
-void context_close_upvalues(context* c, int32_t closure_id);
+void context_close_upvalues(context* c);
