@@ -7,7 +7,7 @@ var Zoo = {
     getC: () => this.c,
 }
 
-var ans = 0, n = 10000;
+var ans = 0, n = 100000;
 
 for (; n > 0; n -= 1) {
     ans = ans + Zoo.getA() + Zoo.getB() + Zoo.getC();

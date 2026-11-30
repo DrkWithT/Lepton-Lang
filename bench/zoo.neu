@@ -9,10 +9,10 @@ def Zoo = new nil {
     getC: fun () -> self.c
 };
 
-def sum = 0, n = 10000;
+def sum = 0, n = 100000;
 
 loop (nil; n > 0; n -= 1) {
     sum = sum + Zoo.getA() + Zoo.getB() + Zoo.getC();
 }
 
-assert(sum == 30000, "Expected sum as 30000.");
+assert(sum == 300000, "Expected sum as 300K.");

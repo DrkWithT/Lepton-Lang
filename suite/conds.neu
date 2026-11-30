@@ -9,9 +9,9 @@ test1 = cond {
     else: 0
 };
 
-assert(test1 == -1, "Expected -1");
+`assert(test1 == -1, "Expected -1");`
 
-cond {
+`cond {
     a < 0: {
         test2 = -1;
     },
@@ -21,6 +21,6 @@ cond {
     else: {
         test2 = 0;
     } 
-}
+}`
 
-assert(test2 == 1, "Expected 1");
+`assert(test2 == 1, "Expected 1");`
