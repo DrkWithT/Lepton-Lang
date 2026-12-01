@@ -1,0 +1,10 @@
+`test shape punning`
+
+def pairModel = new nil {
+    a: 1,
+    b: 2
+};
+
+def pairClone = pun(pairModel, [1, 2]);
+
+assert(pairClone.b == 2, "Expected 2");

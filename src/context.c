@@ -335,7 +335,7 @@ entity_handle_mut context_create_with_trait(context* c, value trait_v, uint16_t 
         .ivals = temp_ivals,
         .shape_id = 0,
         .proto_obj_id = trait_object_id,
-        .prop_n = 0,
+        .prop_n = initial_named_props_n,
         .prop_cap = initial_named_props_n,
         .item_n = 0,
         .item_cap = 4
