@@ -71,6 +71,9 @@ entity_handle_mut context_create_array(context* c, const value* window, uint16_t
 
 void context_seal_object(context* c, value object_v);
 
+[[nodiscard]]
+entity_handle_mut context_pun_object(context* c, value model_v, value vals_v);
+
 void context_init_property(context* c, value object_v, uint16_t key_id, value initial_v);
 
 [[nodiscard]]

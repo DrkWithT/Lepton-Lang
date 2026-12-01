@@ -377,6 +377,37 @@ void context_seal_object(context* c, value object_v) {
     }
 }
 
+[[nodiscard]]
+entity_handle_mut context_pun_object(context* c, value model_v, value vals_v) {
+    if (model_v.tag != nl_vtag_obj || vals_v.tag != nl_vtag_obj) {
+        return (entity_handle_mut) { .p = nullptr, .id = -1 };
+    }
+
+    const metatable* const model_object = ent_pool_get_unchecked(&c->pool_o, model_v.n).p;
+    const metatable* const source_object = ent_pool_get_unchecked(&c->pool_o, vals_v.n).p;
+
+    if (model_object->prop_n != source_object->item_n) {
+        return (entity_handle_mut) { .p = nullptr, .id = -1 };
+    }
+
+    const auto model_props_n = model_object->prop_n;
+
+    NL_ALLOC_N(model_props_n, value, temp_prop_buf, __FILE__, __LINE__)
+    memcpy(temp_prop_buf, (const value*) source_object->ivals, model_props_n * sizeof(value));
+    NL_ALLOC_N(4, value, temp_items_buf, __FILE__, __LINE__)
+
+    return ent_pool_add(&c->pool_o, &(metatable) {
+        .pvals = temp_prop_buf,
+        .ivals = temp_items_buf,
+        .shape_id = model_object->shape_id,
+        .proto_obj_id = model_object->proto_obj_id,
+        .prop_n = model_props_n,
+        .prop_cap = model_props_n,
+        .item_n = 0,
+        .item_cap = 4
+    });
+}
+
 void context_init_property(context* c, value object_v, uint16_t key_id, value initial_v) {
     // ! BCC only emits the opcode using this method in freshly created object expressions, so an unchecked lookup is sound.
     metatable* const target_object = ent_pool_get_mut_unchecked(&c->pool_o, object_v.n).p;

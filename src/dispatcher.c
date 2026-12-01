@@ -18,6 +18,7 @@ void op_use_ic(context* c);
 void op_mk_array(context* c);
 void op_inst_trait(context* c);
 void op_seal_obj(context* c);
+void op_pun(context* c);
 void op_init_prop(context* c);
 void op_set_prop(context* c);
 void op_get_prop(context* c);
@@ -63,6 +64,7 @@ static const nl_op_handler_t op_handlers[] = {
     op_mk_array,
     op_inst_trait,
     op_seal_obj,
+    op_pun,
     op_init_prop,
     op_set_prop,
     op_get_prop,
@@ -269,6 +271,29 @@ void op_seal_obj(context* c) {
     const auto target_object_reg = c->ip->a0;
 
     context_seal_object(c, c->stack_bp[target_object_reg]);
+    c->ip++;
+
+    TAILCALL
+    return dispatch_op(c);
+}
+
+void op_pun(context* c) {
+    const auto result_reg = c->ip->a0;
+    const auto model_object_v = c->stack_bp[result_reg];
+    const auto values_object_v = c->stack_bp[c->ip->a1];
+
+    const auto result_object_handle = context_pun_object(c, model_object_v, values_object_v);
+
+    if (result_object_handle.id == -1) {
+        c->flags = nl_ctxf_err_op;
+  
+        return;
+    }
+
+    c->stack_bp[result_reg] = (value) {
+        .n = result_object_handle.id,
+        .tag = nl_vtag_obj
+    };
     c->ip++;
 
     TAILCALL

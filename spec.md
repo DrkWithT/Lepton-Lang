@@ -35,7 +35,7 @@ Trait: Interchangeable term for a prototype object.
 
 #### Requirements
 
-"must" means that the implementation requires the feature or behavior to be compliant.
+"must" means that the implementation follows this spec for the feature or behavior.
 
 "should" is a suggestion for implementation behavior.
 
@@ -140,7 +140,7 @@ These commands must behave as so:
 
 The "pun" operator creates a new object given an existing "model" object and value `A`. It must follow this algorithm:
  1. Assert that `model` is a metatable and that `A` is a metatable. `A` should be an array.
- 2. Assert that `model` has `N` properties and the array has `N` properties. `N` is an unsigned quantity up to `UINT16_MAX`.
+ 2. Assert that `model` has `N` properties and the array has at least `N` properties. `N` is an unsigned quantity up to `UINT16_MAX`.
  3. Let `S` be the shape / layout of the named property set of `model`.
  4. Let `V` be an ordered, flat collection of all values of `A`.
  5. Let `T` be a new metatable object with layout `S` and property values `V`.
