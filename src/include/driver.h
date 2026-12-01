@@ -15,7 +15,7 @@ typedef struct nl_metatable_t metatable;
  */
 typedef struct nl_driver_config_t {
     const char* codename_cstr_literal;
-    const lex_item* neu_lexicals;
+    const lex_item* lepton_lexicals;
     uint32_t version_major;
     uint32_t version_minor;
     uint32_t version_patch;

@@ -29,6 +29,7 @@ typedef enum nl_op_t : uint8_t {
     nl_op_mk_array,     // mk_array first-reg-inc, last-reg-inc
     nl_op_inst_trait,   // inst_trait dest trait-obj-var-src, prop-count
     nl_op_seal_obj,     // seal_obj dest
+    nl_op_pun,          // pun_obj model-dest-reg, vals-src-reg
     nl_op_init_prop,    // init_prop dest key-id initializer-src
     nl_op_set_prop,     // set_prop dest key-id src
     nl_op_get_prop,     // get_prop dest obj-reg key-id

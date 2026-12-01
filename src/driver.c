@@ -18,7 +18,7 @@ driver nl_driver_new(driver_config config) {
 
     return (driver) {
         .compiler = driver_bcc_state,
-        .lexicals = config.neu_lexicals,
+        .lexicals = config.lepton_lexicals,
         .config = config,
         .file_path = nullptr,
         .option_flags = 0x0000,
@@ -67,11 +67,11 @@ void driver_process_argv(driver* d, const char* argv[], int arg_count) {
 }
 
 void driver_warn_bad_args_and_exit(driver* d) {
-    puts("\x1b[1;31mNeu Lang v0.0.1\x1b[0m\nBy: DrkWithT\nOptions:\n\t-h: show usage information.\n\t-d: dump bytecode or debug logs.\n\t-r: run a Neu file.\n");
+    puts("\x1b[1;31mLepton v0.0.1\x1b[0m\nBy: DrkWithT\nOptions:\n\t-h: show usage information.\n\t-d: dump bytecode or debug logs.\n\t-r: run a Lepton file.\n");
 }
 
 void driver_show_help_and_exit(driver* d) {
-    puts("\x1b[1;36mNeu Lang v0.0.1\x1b[0m\nBy: DrkWithT\nOptions:\n\t-h: show usage information.\n\t-d: dump bytecode or debug logs.\n\t-r: run a Neu file.\n");
+    puts("\x1b[1;36mLepton v0.0.1\x1b[0m\nBy: DrkWithT\nOptions:\n\t-h: show usage information.\n\t-d: dump bytecode or debug logs.\n\t-r: run a Lepton file.\n");
 }
 
 void driver_show_version_and_exit(driver* d) {

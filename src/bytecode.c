@@ -22,6 +22,7 @@ static const char* const bc_opcode_names_v[] = {
     "mk_array",
     "inst_trait",
     "seal_obj",
+    "op_pun",
     "init_prop",
     "set_prop",
     "get_prop",
@@ -222,6 +223,7 @@ void chunk_output(FILE* os, const chunk* c) {
             case nl_op_mk_array: inst_output(os, inst_ref, 2); break;
             case nl_op_inst_trait: inst_output(os, inst_ref, 3); break;
             case nl_op_seal_obj: inst_output(os, inst_ref, 1); break;
+            case nl_op_pun: inst_output(os, inst_ref, 2); break;
             case nl_op_init_prop: inst_output(os, inst_ref, 3); break;
             case nl_op_set_prop: inst_output(os, inst_ref, 3); break;
             case nl_op_get_prop: inst_output(os, inst_ref, 3); break;

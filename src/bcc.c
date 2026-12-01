@@ -70,6 +70,8 @@ bcc_result bcc_emit_literal_array(bcc_state* bcc, const ast_node* node, uint16_t
 [[nodiscard]]
 bcc_result bcc_emit_expr_new_table(bcc_state* bcc, const ast_node* node, uint16_t flags);
 [[nodiscard]]
+bcc_result bcc_emit_expr_pun(bcc_state* bcc, const ast_node* node, uint16_t flags);
+[[nodiscard]]
 bcc_result bcc_emit_expr_func(bcc_state* bcc, const ast_node* node, uint16_t flags);
 [[nodiscard]]
 bcc_result bcc_emit_expr_access(bcc_state* bcc, const ast_node* node, uint16_t flags);
@@ -103,6 +105,7 @@ const bcc_emitter_t bcc_emitters[] = {
     bcc_emit_literal,
     bcc_emit_literal_array,
     bcc_emit_expr_new_table,
+    bcc_emit_expr_pun,
     bcc_emit_expr_func,
     bcc_emit_expr_access,
     bcc_emit_expr_call,
@@ -889,6 +892,42 @@ bcc_result bcc_emit_expr_new_table(bcc_state* bcc, const ast_node* node, uint16_
         .n = object_temp_reg,
         .cid = bcc->curr_cid,
         .flags = flags,
+        .domain = nl_bcc_sym_local_r,
+        .with_extra = false
+    };
+}
+
+[[nodiscard]]
+bcc_result bcc_emit_expr_pun(bcc_state* bcc, const ast_node* node, uint16_t flags) {
+    const auto pun_node = &node->data.pun;
+    const ast_node* const pun_model_expr = pun_node->model;
+    const ast_node* const pun_val_exprs = pun_node->vals;
+    const auto item_flags = bcc_flag_unset_n(flags, (uint16_t[]) { nl_bcc_cf_in_of_lhs }, 1);
+
+    const auto pun_model_result = bcc_emit_next(bcc, pun_model_expr, item_flags);
+
+    if (!bcc_flag_check_n(pun_model_result.flags, (uint16_t[]) { nl_bcc_cf_ok }, 1)) {
+        return bcc_dud_result_v;
+    }
+
+    const auto pun_vals_result = bcc_emit_next(bcc, pun_val_exprs, item_flags);
+
+    if (!bcc_flag_check_n(pun_vals_result.flags, (uint16_t[]) { nl_bcc_cf_ok }, 1)) {
+        return bcc_dud_result_v;
+    }
+
+    const auto pun_result_reg = bcc_normalize_to_local_reg(bcc, pun_model_result);
+    const auto pun_vals_reg = bcc_normalize_to_local_reg(bcc, pun_vals_result);
+
+    bcc_emit_inst(bcc, nl_op_pun, pun_result_reg, pun_vals_reg, 0);
+    bcc->top_reg = pun_result_reg + 1;
+    bcc_update_curr_rc(bcc, bcc->top_reg);
+
+    return (bcc_result) {
+        .n = pun_result_reg,
+        .flags = flags,
+        .cid = bcc->curr_cid,
+        .extra_dest_reg = pun_result_reg,
         .domain = nl_bcc_sym_local_r,
         .with_extra = false
     };
