@@ -11,6 +11,7 @@ typedef enum nl_ast_tag_t : uint8_t {
     nl_ast_literal,
     nl_ast_literal_array,
     nl_ast_literal_new_table,
+    nl_ast_expr_pun, // todo
     nl_ast_expr_func,
     nl_ast_expr_access,
     nl_ast_expr_call,
@@ -77,6 +78,11 @@ typedef struct nl_ast_new_table_t {
     dynbuf props;   // stores dynamic array of `tfield`
     tk trait_name;  // trait name declared or instantiated
 } new_table;
+
+typedef struct nl_ast_expr_pun_t {
+    ast_node* model;    // expression that should be an object
+    ast_node* vals;     // values buffer (array)
+} expr_pun;
 
 typedef struct nl_ast_expr_func_t {
     dynbuf param_tkv;   // token vector
@@ -185,6 +191,7 @@ typedef struct nl_ast_node_t {
         literal lit;
         array arr;
         new_table tbl;
+        expr_pun pun;
         expr_func fun;
         expr_access accs;
         expr_call call;

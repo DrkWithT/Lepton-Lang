@@ -3,7 +3,7 @@
 
 
 
-const lex_item neu_lexical_specials[] = {
+const lex_item lepton_lexical_specials[] = {
     (lex_item) { .s = {.s = "def", .n = 3}, .tag = nl_tk_kw_def},
     (lex_item) { .s = {.s = "fun", .n = 3}, .tag = nl_tk_kw_fun},
     (lex_item) { .s = {.s = "cond", .n = 4}, .tag = nl_tk_kw_cond },
@@ -17,7 +17,7 @@ const lex_item neu_lexical_specials[] = {
     (lex_item) { .s = {.s = "false", .n = 5}, .tag = nl_tk_kw_false },
     (lex_item) { .s = {.s = "new", .n = 3}, .tag = nl_tk_kw_new },
     (lex_item) { .s = {.s = "self", .n = 4}, .tag = nl_tk_kw_self },
-    (lex_item) { .s = {.s = "super", .n = 5}, .tag = nl_tk_kw_super },
+    (lex_item) { .s = {.s = "pun", .n = 3}, .tag = nl_tk_kw_pun },
     (lex_item) { .s = {.s = "?", .n = 1}, .tag = nl_tk_op_nullish },
     (lex_item) { .s = {.s = "??", .n = 2}, .tag = nl_tk_op_coalesce },
     (lex_item) { .s = {.s = "%", .n = 1}, .tag = nl_tk_op_mod },
@@ -69,7 +69,7 @@ bool neu_native_assert(context* c, uint8_t arg_count) {
 int main(int argc, const char* argv[]) {
     auto neu_app = nl_driver_new((driver_config) {
         .codename_cstr_literal = "NeuLang",
-        .neu_lexicals = neu_lexical_specials,
+        .lepton_lexicals = lepton_lexical_specials,
         .version_major = 0,
         .version_minor = 1,
         .version_patch = 0,

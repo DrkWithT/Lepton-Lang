@@ -26,6 +26,9 @@ ast_node* nl_parse_literal_array(parser* p, const str* source);
 ast_node* nl_parse_new_table(parser* p, const str* source);
 
 [[nodiscard]]
+ast_node* nl_parse_expr_pun(parser* p, const str* source);
+
+[[nodiscard]]
 ast_node* nl_parse_cond(parser* p, const str* source, bool is_expr);
 
 [[nodiscard]]
@@ -152,6 +155,7 @@ ast_node* nl_parse_literal(parser* p, const str* source) {
         case nl_tk_kw_cond: return nl_parse_cond(p, source, true);
         case nl_tk_kw_loop: return nl_parse_loop(p, source, true);
         case nl_tk_kw_new: return nl_parse_new_table(p, source);
+        case nl_tk_kw_pun: return nl_parse_expr_pun(p, source);
         case nl_tk_lparen: {
             parser_consume(p, source);
 
@@ -290,13 +294,14 @@ ast_node* nl_parse_new_table(parser* p, const str* source) {
     auto initial_fields = dynbuf_new(sizeof(tfield), 4, nl_ast_tfield_del);
 
     if (!parser_consume_of(p, source, (tk_tag[]) { nl_tk_lbrace }, 1)) {
-        dynbuf_del(&initial_fields);
         parser_report_mini_error(p, p->curr.line, p->curr.col, "Expected '{' starting object here.");
-
+        
         if (p->curr.tag == nl_tk_eof) {
             fprintf(stdout, "\n\tnote: unexpected EOF\n");
         }
 
+        dynbuf_del(&initial_fields);
+        
         return nullptr;
     }
 
@@ -345,14 +350,57 @@ ast_node* nl_parse_new_table(parser* p, const str* source) {
     });
 }
 
-// ! Syntax Rules:
-// ! <fun-expr> ::= "fun" <param-list> "->" <expr>
-// ! <param-list> ::= "(" <identifier> ("," <identifier>)* ")"
+[[nodiscard]]
+ast_node* nl_parse_expr_pun(parser* p, const str* source) {
+    parser_consume(p, source); // ? skip prechecked 'new'
+
+    if (!parser_consume_of(p, source, (tk_tag[]) { nl_tk_lparen }, 1)) {
+        parser_report_mini_error(p, p->curr.line, p->curr.col, "Expected '(' starting punning expression here.");
+
+        return nullptr;
+    }
+
+    auto model_expr = nl_parse_next(p, source, true);
+
+    if (!model_expr) {
+        return nullptr;
+    }
+
+    if (!parser_consume_of(p, source, (tk_tag[]) { nl_tk_comma }, 1)) {
+        parser_report_mini_error(p, p->curr.line, p->curr.col, "Expected ',' in punning expression here.");
+        ast_node_del(model_expr);
+
+        return nullptr;
+    }
+
+    auto values_expr = nl_parse_next(p, source, true);
+
+    if (!values_expr) {
+        return nullptr;
+    }
+
+    if (!parser_consume_of(p, source, (tk_tag[]) { nl_tk_rparen }, 1)) {
+        parser_report_mini_error(p, p->curr.line, p->curr.col, "Expected ')' ending punning expression here.");
+        ast_node_del(model_expr);
+        ast_node_del(values_expr);
+
+        return nullptr;
+    }
+
+    return nl_make_ast_ptr((ast_node) {
+        .data.pun = {
+            .model = model_expr,
+            .vals = values_expr
+        },
+        .tag = nl_ast_expr_pun
+    });
+}
+
 [[nodiscard]]
 ast_node* nl_parse_expr_func(parser* p, const str* source) {
     parser_consume(p, source); // ? eat prechecked 'fun'
 
-    if (!parser_consume_of(p, source, (tk_tag[]) {nl_tk_lparen}, 1)) {
+    if (!parser_consume_of(p, source, (tk_tag[]) { nl_tk_lparen }, 1)) {
         parser_report_mini_error(p, p->curr.line, p->curr.col, "Expected '(' starting lambda parameters.");
 
         return nullptr;

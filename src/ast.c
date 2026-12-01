@@ -6,6 +6,7 @@ void nl_ast_invalid_del([[maybe_unused]] void* self);
 void nl_ast_literal_del([[maybe_unused]] void* self);
 void nl_ast_literal_array_del(void* self);
 void nl_ast_new_table_del(void* self);
+void nl_ast_expr_pun_del(void* self);
 void nl_ast_expr_func_del(void* self);
 void nl_ast_part_access_del(void* self);
 void nl_ast_expr_access_del(void* self);
@@ -40,6 +41,7 @@ const nl_ast_node_deleter_t ast_deleters[] = {
     nl_ast_literal_del,
     nl_ast_literal_array_del,
     nl_ast_new_table_del,
+    nl_ast_expr_pun_del,
     nl_ast_expr_func_del,
     nl_ast_expr_access_del,
     nl_ast_expr_call_del,
@@ -76,6 +78,13 @@ void nl_ast_new_table_del(void* self) {
     auto new_table_self = (new_table*) self;
 
     dynbuf_del(&new_table_self->props);
+}
+
+void nl_ast_expr_pun_del(void* self) {
+    auto pun_self = (expr_pun*) self;
+
+    ast_node_del(pun_self->model);
+    ast_node_del(pun_self->vals);
 }
 
 void nl_ast_expr_func_del(void* self) {
