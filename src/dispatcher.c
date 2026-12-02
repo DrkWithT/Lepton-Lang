@@ -700,7 +700,7 @@ void op_mk_closure(context* c) {
 }
 
 void op_call(context* c) {
-    if (!context_invoke_with(c, c->stack_bp[c->ip->a1], c->ip->a0)) {
+    if (!context_invoke_with(c, c->stack_bp[c->ip->a1], c->ip->a0, c->ip->a2)) {
         c->flags = nl_ctxf_err_ref;
 
         return;
@@ -712,8 +712,8 @@ void op_call(context* c) {
 
 void op_call_n(context* c) {
     const auto n_fun = c->natives[c->ip->a0];
-    // ! UH OH: decide if narrowing the u16 to a u8 is ok for now... this may cause bugs later!
-    const uint8_t n_argc = c->ip->a1;
+    // ! IMPORTANT: Use the parent trampoline frame with arg-count for arg-count in case of variadic native functions.
+    const uint8_t n_argc = ((const context_frame*) dynbuf_last_unchecked(&c->frames))->argc;
 
     if (!n_fun(c, n_argc)) {
         c->flags = nl_ctxf_err_op;

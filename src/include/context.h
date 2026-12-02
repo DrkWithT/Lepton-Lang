@@ -22,6 +22,7 @@ typedef struct nl_context_frame_t {
     value* caller_stack_base;
     int32_t closure_id; // todo: replace with `value closure;`
     uint16_t cid;
+    uint8_t argc;
 } context_frame;
 
 /**
@@ -61,7 +62,7 @@ void context_del(context* c);
 [[nodiscard]]
 value context_try_closurify(context* c, uint16_t chunk_id);
 
-bool context_invoke_with(context* c, value callee, uint16_t result_reg);
+bool context_invoke_with(context* c, value callee, uint16_t result_reg, uint8_t argc);
 
 [[nodiscard]]
 entity_handle_mut context_create_with_trait(context* c, value trait_v, uint16_t initial_named_props_n);

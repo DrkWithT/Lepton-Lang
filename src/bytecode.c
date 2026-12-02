@@ -249,8 +249,8 @@ void chunk_output(FILE* os, const chunk* c) {
             case nl_op_jmp_else: inst_output(os, inst_ref, 2); break;
             case nl_op_jmp: inst_output(os, inst_ref, 1); break;
             case nl_op_mk_closure: inst_output(os, inst_ref, 2); break;
-            case nl_op_call: inst_output(os, inst_ref, 2); break;
-            case nl_op_call_n: inst_output(os, inst_ref, 2); break;
+            case nl_op_call: inst_output(os, inst_ref, 3); break;
+            case nl_op_call_n: inst_output(os, inst_ref, 1); break;
             case nl_op_ret: inst_output(os, inst_ref, 1); break;
             default: fprintf(os, "(unknown op)"); return;
         }

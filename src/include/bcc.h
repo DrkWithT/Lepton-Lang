@@ -91,7 +91,7 @@ void nl_bcc_state_del(bcc_state* bcc);
 [[maybe_unused]]
 entity_handle_mut nl_bcc_record_global_object(bcc_state* bcc, const str* name, const metatable* object);
 
-bool nl_bcc_record_native_callable(bcc_state* bcc, const str* name, nl_native_t f, uint8_t arity);
+bool nl_bcc_record_native_callable(bcc_state* bcc, const str* name, nl_native_t f);
 
 [[nodiscard]]
 program nl_bcc_compile_tu(bcc_state* bcc, const ast_unit* tu);

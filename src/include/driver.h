@@ -43,7 +43,7 @@ driver nl_driver_new(driver_config config);
 
 entity_handle_mut nl_driver_add_global_object(driver* d, str global_name, const metatable* object);
 
-bool nl_driver_add_native_function(driver *d, str name, nl_native_t f, uint8_t arity);
+bool nl_driver_add_native_function(driver *d, str name, nl_native_t f);
 
 void nl_driver_del(driver* d);
 

@@ -178,7 +178,8 @@ context context_new(program pg, size_t shape_capacity) {
             .caller_icaches = nullptr,
             .caller_stack_base = vm_stack_buf,
             .closure_id = -1,
-            .cid = pg.entry_cid
+            .cid = pg.entry_cid,
+            .argc = 0
         };
 
         dynbuf_push(&frame_stack, &top_frame);
@@ -288,7 +289,7 @@ value context_try_closurify(context* c, uint16_t chunk_id) {
     };
 }
 
-bool context_invoke_with(context* c, value callee, uint16_t result_reg) {
+bool context_invoke_with(context* c, value callee, uint16_t result_reg, uint8_t argc) {
     const chunk* const caller_chunk = dynbuf_get_unchecked(&c->chunks, ((const context_frame*) dynbuf_last_unchecked(&c->frames))->cid);
     closure* target_closure = ent_pool_get_mut(&c->pool_c,
         callee.tag == nl_vtag_closure ? callee.n : -1
@@ -305,7 +306,8 @@ bool context_invoke_with(context* c, value callee, uint16_t result_reg) {
         .caller_icaches = c->icp,
         .caller_stack_base = c->stack_bp,
         .closure_id = callee.n,
-        .cid = target_closure->cid
+        .cid = target_closure->cid,
+        .argc = argc
     });
 
     chunk* target_chunk = dynbuf_get_mut_unchecked(&c->chunks, target_closure->cid);

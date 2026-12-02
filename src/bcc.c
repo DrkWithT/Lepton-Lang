@@ -1094,7 +1094,7 @@ bcc_result bcc_emit_expr_call(bcc_state* bcc, const ast_node* node, uint16_t fla
     const auto call_argv = (const ast_node*) call_node->arg_exprs.data;
     const uint32_t call_argc = call_node->arg_exprs.n;
 
-    if (call_argc > bcc_max_arity) {
+    if (call_argc >= bcc_max_arity) {
         bcc_report_err(bcc, "The nearby call has more arguments than is supported by the interpreter (255 max).", bcc->line, bcc->col);
         return bcc_dud_result_v;
     }
@@ -1123,17 +1123,17 @@ bcc_result bcc_emit_expr_call(bcc_state* bcc, const ast_node* node, uint16_t fla
 
     if (callee_emit_result.with_extra) {
         if (callee_emit_result.domain == nl_bcc_sym_local_r) {
-            bcc_emit_inst(bcc, nl_op_call, callee_emit_result.extra_dest_reg, callee_emit_result.n, 0);
+            bcc_emit_inst(bcc, nl_op_call, callee_emit_result.extra_dest_reg, callee_emit_result.n, call_argc);
         } else {
             bcc_report_err(bcc, "Unresolvable location found for call result around here. This may be a bug.", bcc->line, bcc->col);
 
             return bcc_dud_result_v;
         }
     } else if (callee_emit_result.domain == nl_bcc_sym_local_r) {
-        bcc_emit_inst(bcc, nl_op_call, call_ret_reg, callee_emit_result.n, 0);
+        bcc_emit_inst(bcc, nl_op_call, call_ret_reg, callee_emit_result.n, call_argc);
     } else if (callee_emit_result.domain == nl_bcc_sym_upvalue) {
         bcc_emit_inst(bcc, nl_op_ld_upval, bcc->top_reg, callee_emit_result.n, 0);
-        bcc_emit_inst(bcc, nl_op_call, call_ret_reg, bcc->top_reg++, 0);
+        bcc_emit_inst(bcc, nl_op_call, call_ret_reg, bcc->top_reg++, call_argc);
     } else {
         bcc_report_err(bcc, "Unresolvable location found for call result around here. This may be a bug.", bcc->line, bcc->col);
 
@@ -1844,7 +1844,7 @@ entity_handle_mut nl_bcc_record_global_object(bcc_state* bcc, const str* name, c
     return global_obj_handle;
 }
 
-bool nl_bcc_record_native_callable(bcc_state* bcc, const str* name, nl_native_t f, uint8_t arity) {
+bool nl_bcc_record_native_callable(bcc_state* bcc, const str* name, nl_native_t f) {
     const auto next_trampoline_chunk_id = bcc_start_chunk(bcc);
 
     bcc->curr_cid = next_trampoline_chunk_id;
@@ -1867,7 +1867,7 @@ bool nl_bcc_record_native_callable(bcc_state* bcc, const str* name, nl_native_t 
     bcc->natives[next_native_id] = f;
     bcc->natives_n++;
 
-    bcc_emit_inst(bcc, nl_op_call_n, next_native_id, arity, 0);
+    bcc_emit_inst(bcc, nl_op_call_n, next_native_id, 0, 0);
     bcc_emit_inst(bcc, nl_op_ret, 0, 0, 0);
 
     closure new_closure = {
