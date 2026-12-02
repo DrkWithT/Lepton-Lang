@@ -8,9 +8,9 @@ static const str neu_space_group = {
     .n = 5
 };
 
-static const str neu_ascii_ws_escape_group = {
-    .s = "ntrv",
-    .n = 4
+static const str neu_extra_escapes_group = {
+    .s = "ntrv\\",
+    .n = 5
 };
 
 static const str neu_op_group = {
@@ -30,6 +30,11 @@ NL_CXX_INLINE bool check_digit(char c) {
 [[nodiscard]]
 NL_CXX_INLINE bool check_alpha(char c) {
     return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || c == '_';
+}
+
+[[nodiscard]]
+NL_CXX_INLINE bool check_binary_digit(char c) {
+    return c == '0' || c == '1';
 }
 
 [[nodiscard]]
@@ -158,6 +163,48 @@ tk lexer_lex_while(lexer* self, const str* source, nl_lexical_fn f, tk_tag tag) 
 }
 
 [[nodiscard]]
+tk lexer_lex_based_int(lexer* self, const str* source) {
+    lexer_consume(self, source); // ? skip prechecked '0'
+
+    nl_lexical_fn digit_checker;
+    tk_tag tentative_tag;
+
+    switch (lexer_peek_off(self, source, 0)) {
+        case 'x':
+            digit_checker = check_hex_digit;
+            tentative_tag = nl_tk_lt_hex_int;
+            break;
+        case 'b':
+            digit_checker = check_binary_digit;
+            tentative_tag = nl_tk_lt_bin_int;
+            break;
+        default:
+            // ? default to decimal since octal is weird
+            digit_checker = check_digit;
+            tentative_tag = nl_tk_lt_int;
+            break;
+    }
+
+    lexer_consume(self, source); // ? pass base symbol such as 'x' or 'b'
+
+    const auto tk_begin = self->pos;
+    const auto tk_line = self->line;
+    const auto tk_col = self->col;
+
+    while (!lexer_at_eos(self)) {
+        const auto c = lexer_peek_off(self, source, 0);
+
+        if (digit_checker(c)) {
+            lexer_consume(self, source);
+        } else {
+            break;
+        }
+    }
+
+    return mk_token(tk_begin, self->pos - tk_begin, tk_line, tk_col, tentative_tag);
+}
+
+[[nodiscard]]
 tk lexer_lex_number(lexer* self, const str* source) {
     const auto tk_begin = self->pos;
     const auto tk_line = self->line;
@@ -200,7 +247,7 @@ bool lexer_scan_esc(lexer* self, const str* source) {
 
     const auto peek_1 = lexer_peek_off(self, source, 0);
 
-    if (check_group(peek_1, &neu_ascii_ws_escape_group)) {
+    if (check_group(peek_1, &neu_extra_escapes_group)) {
         lexer_consume(self, source);
         return true;
     } else if (peek_1 != 'x') {
@@ -338,6 +385,8 @@ tk lexer_next(lexer* self, const str* source) {
 
     if (check_spaces(peek_1)) {
         return lexer_lex_while(self, source, check_spaces, nl_tk_spaces);
+    } else if (peek_1 == '0') {
+        return lexer_lex_based_int(self, source);
     } else if (check_digit(peek_1)) {
         return lexer_lex_number(self, source);
     } else if (check_like_op(peek_1)) {

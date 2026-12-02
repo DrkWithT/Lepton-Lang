@@ -11,7 +11,13 @@ static constexpr str dud_str_v = {
 static constexpr size_t defaulted_str_length = 16;
 static constexpr size_t maximal_str_length = 1024;
 static constexpr int16_t max_str_to_i_scan = 13;
-static constexpr int32_t str_to_i32_base = 10;
+static constexpr int16_t max_str_to_i_scan_b2 = 32;
+static constexpr int16_t max_str_to_i_scan_b16 = 8;
+static constexpr int32_t str_to_i32_base10 = 10;
+static constexpr int32_t str_to_i32_base2 = 2;
+static constexpr int32_t str_to_i32_base16 = 16;
+
+
 static constexpr float str_to_f32_base = 10.0f;
 
 
@@ -86,6 +92,7 @@ void str_output(FILE* fs, const str* s) {
     fwrite(s->s, sizeof(char), s->n, fs);
 }
 
+// ! For BCC use only for base 10 int literals.
 [[nodiscard]]
 int32_t str_to_i32(const str* s) {
     const auto s_length = str_size(s);
@@ -101,7 +108,58 @@ int32_t str_to_i32(const str* s) {
     do {
         n += (int32_t) (s->s[digit_pos] - '0') * base;
         digit_pos--;
-        base *= str_to_i32_base;
+        base *= str_to_i32_base10;
+    } while (digit_pos >= 0);
+
+    return n;
+}
+
+// ! For BCC use only for binary int literals.
+[[nodiscard]]
+int32_t str_to_i32_b2(const str* s) {
+    const auto s_length = str_size(s);
+
+    if (s_length == 0 || s_length > max_str_to_i_scan_b2) {
+        return 0;
+    }
+
+    int32_t base = 1;
+    int32_t n = 0;
+    int16_t digit_pos = s_length - 1;
+
+    do {
+        n += (int32_t) (s->s[digit_pos] - '0') * base;
+        digit_pos--;
+        base *= str_to_i32_base2;
+    } while (digit_pos >= 0);
+
+    return n;
+}
+
+// ! For BCC use only for hex int literals.
+[[nodiscard]]
+int32_t str_to_i32_b16(const str* s) {
+    const auto s_length = str_size(s);
+
+    if (s_length == 0 || s_length > max_str_to_i_scan_b16) {
+        return 0;
+    }
+
+    int32_t base = 1;
+    int32_t n = 0;
+    int16_t digit_pos = s_length - 1;
+
+    do {
+        const auto c = s->s[digit_pos];
+
+        if (c >= '0' && c <= '9') {   
+            n += (int32_t) (c - '0') * base;
+        } else {
+            n += (int32_t) (c - 'A' + 10) * base;
+        }
+
+        digit_pos--;
+        base *= str_to_i32_base16;
     } while (digit_pos >= 0);
 
     return n;
@@ -137,6 +195,57 @@ float str_to_f32(const str* s) {
     }
 
     return n;
+}
+
+// ! Assumes that lexer.c, lexer_scan_esc() only allows `\xHH` or ASCII space escapes.
+[[nodiscard]]
+NL_CXX_INLINE char unescape_lex_esc_seq(const char* cstr) {
+    switch (cstr[0]) {
+        case 't': return '\t';
+        case 'n': return '\n';
+        case 'v': return '\v';
+        case 'r': return '\r';
+        case '\\': return '\\';
+        default: break;
+    }
+
+    const uint8_t temp_1 = cstr[0], temp_2 = cstr[1];
+    const uint8_t upper_hex = str_to_i32_base16 * ((temp_1 >= '0' && temp_1 <= '9') ? temp_1 - '0' : temp_1 - 'A');
+    const uint8_t lower_hex = ((temp_2 >= '0' && temp_2 <= '9') ? temp_2 - '0' : temp_2 - 'A');
+
+    return upper_hex + lower_hex;
+}
+
+[[nodiscard]]
+string str_clone_unescape(const str* s) {
+    const char* s_data = s->s;
+    const auto s_length = s->n;
+    const char* const s_end = s_data + s_length;
+    size_t write_pos = 0;
+
+    NL_ALLOC_N(s_length, char, temp_buf, __FILE__, __LINE__)
+
+    for (; s_data < s_end;) {
+        if (*s_data == '\\') {
+            s_data++;
+
+            if (*s_data == 'x') {
+                s_data++;
+                temp_buf[write_pos] = unescape_lex_esc_seq(s_data);
+                s_data += 2;
+            } else {
+                temp_buf[write_pos] = unescape_lex_esc_seq(s_data);
+                s_data++;
+            }
+        } else {
+            temp_buf[write_pos] = *s_data;
+            s_data++;
+        }
+
+        write_pos++;
+    }
+
+    return string_new(temp_buf, write_pos);
 }
 
 

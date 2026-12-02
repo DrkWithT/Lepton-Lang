@@ -25,6 +25,8 @@ typedef enum nl_tk_tag_t : uint8_t {
     nl_tk_kw_pun,
     nl_tk_identifier,
     nl_tk_lt_int,
+    nl_tk_lt_bin_int,
+    nl_tk_lt_hex_int,
     nl_tk_lt_num,
     nl_tk_lt_plain_str,
     nl_tk_lt_esc_str,

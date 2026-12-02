@@ -52,7 +52,16 @@ void str_output(FILE* fs, const str* s);
 int32_t str_to_i32(const str* s);
 
 [[nodiscard]]
+int32_t str_to_i32_b2(const str* s);
+
+[[nodiscard]]
+int32_t str_to_i32_b16(const str* s);
+
+[[nodiscard]]
 float str_to_f32(const str* s);
+
+[[nodiscard]]
+string str_clone_unescape(const str* s);
 
 
 /// owning, ASCII string

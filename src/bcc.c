@@ -678,6 +678,40 @@ bcc_result bcc_emit_literal(bcc_state* bcc, const ast_node* node, uint16_t flags
                 .with_extra = false
             };
         }
+        case nl_tk_lt_bin_int: {
+            const auto konst_bin_i32_id = bcc_push_konst(bcc, (value) {
+                .n = str_to_i32_b2(&temp_lexeme),
+                .tag = nl_vtag_int
+            });
+
+            bcc_emit_inst(bcc, nl_op_mov_rk, bcc->top_reg, konst_bin_i32_id, 0);
+            bcc_update_curr_rc(bcc, bcc->top_reg + 1);
+
+            return (bcc_result) {
+                .n = bcc->top_reg++,
+                .flags = temp_rvalue_flags,
+                .cid = 0,
+                .domain = nl_bcc_sym_local_r,
+                .with_extra = false
+            };
+        }
+        case nl_tk_lt_hex_int: {
+            const auto konst_hex_i32_id = bcc_push_konst(bcc, (value) {
+                .n = str_to_i32_b16(&temp_lexeme),
+                .tag = nl_vtag_int
+            });
+
+            bcc_emit_inst(bcc, nl_op_mov_rk, bcc->top_reg, konst_hex_i32_id, 0);
+            bcc_update_curr_rc(bcc, bcc->top_reg + 1);
+
+            return (bcc_result) {
+                .n = bcc->top_reg++,
+                .flags = temp_rvalue_flags,
+                .cid = 0,
+                .domain = nl_bcc_sym_local_r,
+                .with_extra = false
+            };
+        }
         case nl_tk_lt_num: {
             const auto k_f32_id = bcc_push_konst(bcc, (value) {
                 .f = str_to_f32(&temp_lexeme),
@@ -709,9 +743,24 @@ bcc_result bcc_emit_literal(bcc_state* bcc, const ast_node* node, uint16_t flags
                 .with_extra = false
             };
         }
-        case nl_tk_lt_esc_str:
+        case nl_tk_lt_esc_str: {
+            auto temp_string = str_clone_unescape(&temp_lexeme);
+            const auto esc_str_lit_info = bcc_record_string_k(bcc, str_from_string(&temp_string));
+            string_del(&temp_string);
+
+            bcc_emit_inst(bcc, nl_op_mov_rk, bcc->top_reg, esc_str_lit_info->n, 0);
+            bcc_update_curr_rc(bcc, bcc->top_reg + 1);
+
+            return (bcc_result) {
+                .n = bcc->top_reg++,
+                .flags = temp_rvalue_flags,
+                .cid = 0,
+                .domain = nl_bcc_sym_local_r,
+                .with_extra = false
+            };
+        }
         default: {
-            bcc_report_err(bcc, "Unsupported literal found here: expected nil, boolean, name, number, or unescaped string.", bcc->line, bcc->col);
+            bcc_report_err(bcc, "Unsupported literal found here: expected nil, boolean, name, number, or string.", bcc->line, bcc->col);
             return bcc_dud_result_v;
         }
     }

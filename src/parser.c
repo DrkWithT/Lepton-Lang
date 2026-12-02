@@ -142,6 +142,8 @@ ast_node* nl_parse_literal(parser* p, const str* source) {
         case nl_tk_kw_self:
         case nl_tk_identifier:
         case nl_tk_lt_int:
+        case nl_tk_lt_bin_int:
+        case nl_tk_lt_hex_int:
         case nl_tk_lt_num:
         case nl_tk_lt_plain_str:
         case nl_tk_lt_esc_str: {
