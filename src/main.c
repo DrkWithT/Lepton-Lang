@@ -1,5 +1,6 @@
 #include "driver.h"
 #include "context.h"
+#include "io_builtins.h"
 
 
 
@@ -68,17 +69,18 @@ bool neu_native_assert(context* c, uint8_t arg_count) {
 
 int main(int argc, const char* argv[]) {
     auto neu_app = nl_driver_new((driver_config) {
-        .codename_cstr_literal = "NeuLang",
+        .codename_cstr_literal = "Lepton",
         .lepton_lexicals = lepton_lexical_specials,
         .version_major = 0,
-        .version_minor = 1,
+        .version_minor = 2,
         .version_patch = 0,
         .max_strings = 1024,
         .max_objects = 16384,
         .max_closures = 8192
     });
 
-    nl_driver_add_native_function(&neu_app, (str) { .s = "assert", .n = 6 }, neu_native_assert, 2);
+    nl_driver_add_native_function(&neu_app, (str) { .s = "assert", .n = 6 }, neu_native_assert);
+    nl_driver_add_native_function(&neu_app, (str) { .s = "printf", .n = 6 }, nl_native_printf);
 
     const auto status = nl_driver_run(&neu_app, argv, argc);
 

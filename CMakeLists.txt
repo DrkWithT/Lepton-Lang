@@ -19,6 +19,7 @@ target_sources(neu_impl PRIVATE
     "${NEU_SRCS}/shape_manager.c"
     "${NEU_SRCS}/context.c"
     "${NEU_SRCS}/dispatcher.c"
+    "${NEU_SRCS}/io_builtins.c"
     "${NEU_SRCS}/driver.c"
 )
 
