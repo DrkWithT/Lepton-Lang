@@ -1176,6 +1176,9 @@ bcc_result bcc_emit_unary(bcc_state* bcc, const ast_node* node, uint16_t flags) 
         case nl_ast_op_logical_negate:
             runtime_op = nl_op_neg_log;
             break;
+        case nl_ast_op_bitnot:
+            runtime_op = nl_op_bit_not;
+            break;
         default: break; // ! IMPORTANT: this is an unreachable case as the parser enforces the unary grammar rule.
     }
 
@@ -1232,6 +1235,11 @@ bcc_result bcc_emit_binary_normal(bcc_state* bcc, const ast_node* node, uint16_t
         case nl_ast_op_div: runtime_op = nl_op_div; break;
         case nl_ast_op_add: runtime_op = nl_op_add; break;
         case nl_ast_op_sub: runtime_op = nl_op_sub; break;
+        case nl_ast_op_bitand: runtime_op = nl_op_bit_and; break;
+        case nl_ast_op_bitxor: runtime_op = nl_op_bit_xor; break;
+        case nl_ast_op_bitor: runtime_op = nl_op_bit_or; break;
+        case nl_ast_op_bitshl: runtime_op = nl_op_bit_shl; break;
+        case nl_ast_op_bitshr: runtime_op = nl_op_bit_shr; break;
         case nl_ast_op_equals: runtime_op = nl_op_eq; break;
         case nl_ast_op_bang_equals: runtime_op = nl_op_ne; break;
         case nl_ast_op_lt: runtime_op = nl_op_lt; break;
