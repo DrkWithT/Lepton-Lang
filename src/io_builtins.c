@@ -57,6 +57,7 @@ bool nl_native_printf(context* c, uint8_t argc) {
                     break;
             }
 
+            args_it++;
             argc--;
         }
     }

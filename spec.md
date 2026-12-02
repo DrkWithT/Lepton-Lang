@@ -167,7 +167,7 @@ TBA
 
 #### Console
 
-TBA
+`printf`: This is a variadic function that prints up to 255 arguments after its required format string.
 
 #### File I/O
 
