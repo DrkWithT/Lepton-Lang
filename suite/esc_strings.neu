@@ -1,5 +1,5 @@
 `test escaped strings`
 
-assert("\x22" == " ", "Expected ok SP encode.");
+assert("\x20" == " ", "Expected ok SP encode.");
 assert("\v\t\r\n" == "\v\t\r\n", "Expected ok WS encode.");
 assert("\\a\\b" == "\\a\\b", "Expected ok backslash encode.");

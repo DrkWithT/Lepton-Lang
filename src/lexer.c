@@ -256,7 +256,7 @@ bool lexer_scan_esc(lexer* self, const str* source) {
         lexer_consume(self, source);
     }
 
-    const auto peek_2 = lexer_peek_off(self, source, 1);
+    const auto peek_2 = lexer_peek_off(self, source, 0);
 
     if (!check_hex_digit(peek_2)) {
         return false;
@@ -264,7 +264,7 @@ bool lexer_scan_esc(lexer* self, const str* source) {
         lexer_consume(self, source);
     }
 
-    const auto peek_3 = lexer_peek_off(self, source, 1);
+    const auto peek_3 = lexer_peek_off(self, source, 0);
 
     if (!check_hex_digit(peek_3)) {
         return false;
