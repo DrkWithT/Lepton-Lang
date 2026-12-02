@@ -28,11 +28,17 @@ void op_ref_self(context* c);
 void op_test_nil(context* c);
 void op_neg_num(context* c);
 void op_neg_log(context* c);
+void op_bit_not(context* c);
 void op_mod(context* c);
 void op_mul(context* c);
 void op_div(context* c);
 void op_add(context* c);
 void op_sub(context* c);
+void op_bit_and(context* c);
+void op_bit_xor(context* c);
+void op_bit_or(context* c);
+void op_bit_shl(context* c);
+void op_bit_shr(context* c);
 void op_lt(context* c);
 void op_lte(context* c);
 void op_gt(context* c);
@@ -74,11 +80,17 @@ static const nl_op_handler_t op_handlers[] = {
     op_test_nil,
     op_neg_num,
     op_neg_log,
+    op_bit_not,
     op_mod,
     op_mul,
     op_div,
     op_add,
     op_sub,
+    op_bit_and,
+    op_bit_xor,
+    op_bit_or,
+    op_bit_shl,
+    op_bit_shr,
     op_lt,
     op_lte,
     op_gt,
@@ -436,9 +448,22 @@ void op_neg_log(context* c) {
     const auto src_and_dest_reg = c->ip->a0;
     const auto target_value = c->stack_bp[src_and_dest_reg];
 
-   c->stack_bp[src_and_dest_reg] = (value) {
+    c->stack_bp[src_and_dest_reg] = (value) {
         .b = !context_convert_to_bool(c, target_value),
         .tag = nl_vtag_bool
+    };
+    c->ip++;
+
+    TAILCALL
+    return dispatch_op(c);
+}
+
+void op_bit_not(context* c) {
+    const auto dest_reg = c->ip->a0;
+
+    c->stack_bp[c->ip->a0] = (value) {
+        .n = ~context_convert_to_i32(c, c->stack_bp[dest_reg]),
+        .tag = nl_vtag_int
     };
     c->ip++;
 
@@ -532,6 +557,86 @@ void op_sub(context* c) {
         .f = context_convert_to_f32(c, c->stack_bp[a1_reg])
             - context_convert_to_f32(c, c->stack_bp[a2_reg]),
         .tag = nl_vtag_num
+    };
+    c->ip++;
+
+    TAILCALL
+    return dispatch_op(c);
+}
+
+void op_bit_and(context* c) {
+    const auto lhs_reg = c->ip->a0;
+    const auto rhs_reg = c->ip->a1;
+    const auto lhs_reg_v = c->stack_bp[lhs_reg];
+    const auto rhs_reg_v = c->stack_bp[rhs_reg];
+
+    c->stack_bp[lhs_reg] = (value) {
+        .n = context_convert_to_i32(c, lhs_reg_v) & context_convert_to_i32(c, rhs_reg_v),
+        .tag = nl_vtag_int
+    };
+    c->ip++;
+
+    TAILCALL
+    return dispatch_op(c);
+}
+
+void op_bit_xor(context* c) {
+    const auto lhs_reg = c->ip->a0;
+    const auto rhs_reg = c->ip->a1;
+    const auto lhs_reg_v = c->stack_bp[lhs_reg];
+    const auto rhs_reg_v = c->stack_bp[rhs_reg];
+
+    c->stack_bp[lhs_reg] = (value) {
+        .n = context_convert_to_i32(c, lhs_reg_v) ^ context_convert_to_i32(c, rhs_reg_v),
+        .tag = nl_vtag_int
+    };
+    c->ip++;
+
+    TAILCALL
+    return dispatch_op(c);
+}
+
+void op_bit_or(context* c) {
+    const auto lhs_reg = c->ip->a0;
+    const auto rhs_reg = c->ip->a1;
+    const auto lhs_reg_v = c->stack_bp[lhs_reg];
+    const auto rhs_reg_v = c->stack_bp[rhs_reg];
+
+    c->stack_bp[lhs_reg] = (value) {
+        .n = context_convert_to_i32(c, lhs_reg_v) | context_convert_to_i32(c, rhs_reg_v),
+        .tag = nl_vtag_int
+    };
+    c->ip++;
+
+    TAILCALL
+    return dispatch_op(c);
+}
+
+void op_bit_shl(context* c) {
+    const auto lhs_reg = c->ip->a0;
+    const auto rhs_reg = c->ip->a1;
+    const auto lhs_reg_v = c->stack_bp[lhs_reg];
+    const auto rhs_reg_v = c->stack_bp[rhs_reg];
+
+    c->stack_bp[lhs_reg] = (value) {
+        .n = context_convert_to_i32(c, lhs_reg_v) << context_convert_to_i32(c, rhs_reg_v),
+        .tag = nl_vtag_int
+    };
+    c->ip++;
+
+    TAILCALL
+    return dispatch_op(c);
+}
+
+void op_bit_shr(context* c) {
+    const auto lhs_reg = c->ip->a0;
+    const auto rhs_reg = c->ip->a1;
+    const auto lhs_reg_v = c->stack_bp[lhs_reg];
+    const auto rhs_reg_v = c->stack_bp[rhs_reg];
+
+    c->stack_bp[lhs_reg] = (value) {
+        .n = context_convert_to_i32(c, lhs_reg_v) >> context_convert_to_i32(c, rhs_reg_v),
+        .tag = nl_vtag_int
     };
     c->ip++;
 
