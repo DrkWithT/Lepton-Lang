@@ -630,7 +630,13 @@ bool context_test_equality(const context* c, value lhs, value rhs) {
         case nl_vtag_bool: return lhs.b == rhs.b;
         case nl_vtag_int: return lhs.n == rhs.n;
         case nl_vtag_num: return lhs.f == rhs.f;
-        case nl_vtag_str: case nl_vtag_obj: default: return lhs.n == rhs.n;
+        case nl_vtag_str: {
+            const string* const lhs_s = ent_pool_get_unchecked(&c->pool_s, lhs.n).p;
+            const string* const rhs_s = ent_pool_get_unchecked(&c->pool_s, rhs.n).p;
+
+            return string_eq_string(lhs_s, rhs_s);
+        }
+        case nl_vtag_obj: default: return lhs.n == rhs.n;
     }
 }
 
