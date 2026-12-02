@@ -1,0 +1,5 @@
+`test hex and bin literals`
+
+assert(0x7F == 127, "Expected 127");
+assert(0b1010 == 10, "Expected 10");
+assert(0x101 == 257, "Expected 257");

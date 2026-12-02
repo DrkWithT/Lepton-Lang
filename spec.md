@@ -5,6 +5,7 @@
 
 ### Changelog
  - `0.0.1`: Initial specification drafted.
+ - `0.0.2`: Elaborated descriptions of boolean, integer, and string types and their representations.
 
 ### Contents
  1. [Introduction](#introduction)
@@ -45,13 +46,16 @@ Trait: Interchangeable term for a prototype object.
 
 Nil: A placeholder type with no usable value.
 
-Boolean: A primitive type that can contain `true` or `false` to represent truthiness.
+Boolean: A primitive type that only contains `true` or `false`.
 
 Char: A primitive type that is a small, 8-bit unsigned integer mainly to hold ASCII symbols.
 
 Number: A primitive type that can be a 32-bit signed integer or single-precision float.
+- Integers can be represented in decimal, hexadecimal, or binary representations.
+   - An encoding error in a literal for being too long or too large in numeric value & base will be `0`.
 
 String: A primitive type that stores an immutable buffer of ASCII characters.
+- Strings can be escaped using `\x<Hex><Hex>` escapes for ASCII characters or with whitespaces like `\t`, `\r`, `\n`, `\v`.
 
 Metatable: A heap-managed type that maps names to values as properties while holding separate indexable entries from `0` to `UINT16_MAX` maximum. Unlike Python dictionaries or JavaScript objects, property layout is immutable after initialization.
 

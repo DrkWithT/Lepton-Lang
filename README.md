@@ -13,8 +13,11 @@ My experiment of a more expression-oriented, terse, and dynamic scripting langua
 
 ### To Do's
  1. Quality of Life:
+    - Add `printf` function.
+    - Add string indexing.
     - Add all bitwise operators.
       - `~`, `&`, `^`, `|`, `<<`, `>>`
+    - Add `dbg` expression.
     - Add character literals as small immediate integers.
       - Support lexing, parsing, etc.
     - Add `Console` object with static methods:
