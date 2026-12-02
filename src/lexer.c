@@ -14,8 +14,8 @@ static const str neu_extra_escapes_group = {
 };
 
 static const str neu_op_group = {
-    .s = "?%*/+-=<>!&|",
-    .n = 13
+    .s = "?%*/+-=<>!&|^~",
+    .n = 15
 };
 
 typedef bool(*nl_lexical_fn)(char c);

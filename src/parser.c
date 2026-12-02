@@ -608,6 +608,7 @@ NL_CXX_INLINE ast_op tk_tag_to_unary_op(tk_tag t) {
         case nl_tk_op_nullish: return nl_ast_op_nullish;
         case nl_tk_op_sub: return nl_ast_op_negate;
         case nl_tk_op_bang: return nl_ast_op_logical_negate;
+        case nl_tk_op_bitnot: return nl_ast_op_bitnot;
         default: return nl_ast_op_none;
     }
 }
@@ -645,14 +646,12 @@ ast_node* nl_parse_coalesce(parser* p, const str* source) {
         return nullptr;
     }
 
-    ast_node* rhs_ptr = nullptr;
-
     while (!parser_at_eof(p)) {
         if (!parser_consume_of(p, source, (tk_tag[]) {nl_tk_op_coalesce}, 1)) {
             break;
         }
 
-        rhs_ptr = nl_parse_unary_prefix(p, source);
+        ast_node* rhs_ptr = nl_parse_unary_prefix(p, source);
         if (!rhs_ptr) {
             ast_node_del(lhs_ptr);
             return nullptr;
@@ -688,8 +687,6 @@ ast_node* nl_parse_factor(parser* p, const str* source) {
         return nullptr;
     }
 
-    ast_node* rhs_ptr = nullptr;
-
     while (!parser_at_eof(p)) {
         const auto factor_op = tk_tag_to_factor_op(p->curr.tag);
 
@@ -698,7 +695,7 @@ ast_node* nl_parse_factor(parser* p, const str* source) {
         }
         parser_consume(p, source);
 
-        rhs_ptr = nl_parse_coalesce(p, source);
+        ast_node* rhs_ptr = nl_parse_coalesce(p, source);
         if (!rhs_ptr) {
             ast_node_del(lhs_ptr);
             return nullptr;
@@ -734,8 +731,6 @@ ast_node* nl_parse_term(parser* p, const str* source) {
         return nullptr;
     }
 
-    ast_node* rhs_ptr = nullptr;
-
     while (!parser_at_eof(p)) {
         const auto term_op = tk_tag_to_term_op(p->curr.tag);
 
@@ -744,9 +739,10 @@ ast_node* nl_parse_term(parser* p, const str* source) {
         }
         parser_consume(p, source);
 
-        rhs_ptr = nl_parse_factor(p, source);
+        ast_node* rhs_ptr = nl_parse_factor(p, source);
         if (!rhs_ptr) {
             ast_node_del(lhs_ptr);
+
             return nullptr;
         }
 
@@ -756,6 +752,140 @@ ast_node* nl_parse_term(parser* p, const str* source) {
                 .rhs = rhs_ptr,
                 .is_ltr = true,
                 .op = term_op,
+            },
+            .tag = nl_ast_binary_normal
+        });
+    }
+
+    return lhs_ptr;
+}
+
+[[nodiscard]]
+ast_node* nl_parse_bitand(parser* p, const str* source) {
+    ast_node* lhs_ptr = nl_parse_term(p, source);
+    if (!lhs_ptr) {
+        return nullptr;
+    }
+
+    while (!parser_at_eof(p)) {
+        if (!parser_consume_of(p, source, (tk_tag[]) { nl_tk_op_bitand }, 1)) {
+            break;
+        }
+
+        ast_node* rhs_ptr = nl_parse_term(p, source);
+        if (!rhs_ptr) {
+            ast_node_del(lhs_ptr);
+
+            return nullptr;
+        }
+
+        lhs_ptr = nl_make_ast_ptr((ast_node) {
+            .data.bin_n = {
+                .lhs = lhs_ptr,
+                .rhs = rhs_ptr,
+                .op = nl_ast_op_bitand,
+                .is_ltr = true
+            },
+            .tag = nl_ast_binary_normal
+        });
+    }
+
+    return lhs_ptr;
+}
+
+[[nodiscard]]
+ast_node* nl_parse_bitxor(parser* p, const str* source) {
+    ast_node* lhs_ptr = nl_parse_bitand(p, source);
+    if (!lhs_ptr) {
+        return nullptr;
+    }
+
+    while (!parser_at_eof(p)) {
+        if (!parser_consume_of(p, source, (tk_tag[]) { nl_tk_op_bitxor }, 1)) {
+            break;
+        }
+
+        ast_node* rhs_ptr = nl_parse_bitand(p, source);
+        if (!rhs_ptr) {
+            ast_node_del(lhs_ptr);
+
+            return nullptr;
+        }
+
+        lhs_ptr = nl_make_ast_ptr((ast_node) {
+            .data.bin_n = {
+                .lhs = lhs_ptr,
+                .rhs = rhs_ptr,
+                .op = nl_ast_op_bitand,
+                .is_ltr = true
+            },
+            .tag = nl_ast_binary_normal
+        });
+    }
+
+    return lhs_ptr;
+}
+
+[[nodiscard]]
+ast_node* nl_parse_bitor(parser* p, const str* source) {
+    ast_node* lhs_ptr = nl_parse_bitxor(p, source);
+    if (!lhs_ptr) {
+        return nullptr;
+    }
+
+    while (!parser_at_eof(p)) {
+        if (!parser_consume_of(p, source, (tk_tag[]) { nl_tk_op_bitor }, 1)) {
+            break;
+        }
+
+        ast_node* rhs_ptr = nl_parse_bitxor(p, source);
+        if (!rhs_ptr) {
+            ast_node_del(lhs_ptr);
+
+            return nullptr;
+        }
+
+        lhs_ptr = nl_make_ast_ptr((ast_node) {
+            .data.bin_n = {
+                .lhs = lhs_ptr,
+                .rhs = rhs_ptr,
+                .op = nl_ast_op_bitand,
+                .is_ltr = true
+            },
+            .tag = nl_ast_binary_normal
+        });
+    }
+
+    return lhs_ptr;
+}
+
+[[nodiscard]]
+ast_node* nl_parse_bitshift(parser* p, const str* source) {
+    ast_node* lhs_ptr = nl_parse_bitor(p, source);
+    if (!lhs_ptr) {
+        return nullptr;
+    }
+
+    while (!parser_at_eof(p)) {
+        if (!parser_consume_of(p, source, (tk_tag[]) { nl_tk_op_bitshl, nl_tk_op_bitshr }, 2)) {
+            break;
+        }
+
+        const ast_op checked_shift_op = (p->prev.tag == nl_tk_op_bitshl) ? nl_ast_op_bitshl : nl_ast_op_bitshr;
+
+        ast_node* rhs_ptr = nl_parse_bitor(p, source);
+        if (!rhs_ptr) {
+            ast_node_del(lhs_ptr);
+
+            return nullptr;
+        }
+
+        lhs_ptr = nl_make_ast_ptr((ast_node) {
+            .data.bin_n = {
+                .lhs = lhs_ptr,
+                .rhs = rhs_ptr,
+                .op = checked_shift_op,
+                .is_ltr = true
             },
             .tag = nl_ast_binary_normal
         });
@@ -777,12 +907,10 @@ NL_CXX_INLINE ast_op tk_tag_to_compare_op(tk_tag t) {
 
 [[nodiscard]]
 ast_node* nl_parse_compare(parser* p, const str* source) {
-    ast_node* lhs_ptr = nl_parse_term(p, source);
+    auto lhs_ptr = nl_parse_bitshift(p, source);
     if (!lhs_ptr) {
         return nullptr;
     }
-
-    ast_node* rhs_ptr = nullptr;
 
     while (!parser_at_eof(p)) {
         const auto compare_op = tk_tag_to_compare_op(p->curr.tag);
@@ -792,7 +920,7 @@ ast_node* nl_parse_compare(parser* p, const str* source) {
         }
         parser_consume(p, source);
 
-        rhs_ptr = nl_parse_term(p, source);
+        ast_node* rhs_ptr = nl_parse_bitshift(p, source);
         if (!rhs_ptr) {
             ast_node_del(lhs_ptr);
             return nullptr;
@@ -823,12 +951,10 @@ NL_CXX_INLINE ast_op tk_tag_to_equality_op(tk_tag t) {
 
 [[nodiscard]]
 ast_node* nl_parse_equality(parser* p, const str* source) {
-    ast_node* lhs_ptr = nl_parse_compare(p, source);
+    auto lhs_ptr = nl_parse_compare(p, source);
     if (!lhs_ptr) {
         return nullptr;
     }
-
-    ast_node* rhs_ptr = nullptr;
 
     while (!parser_at_eof(p)) {
         const auto equality_op = tk_tag_to_equality_op(p->curr.tag);
@@ -838,7 +964,7 @@ ast_node* nl_parse_equality(parser* p, const str* source) {
         }
         parser_consume(p, source);
 
-        rhs_ptr = nl_parse_compare(p, source);
+        ast_node* rhs_ptr = nl_parse_compare(p, source);
         if (!rhs_ptr) {
             ast_node_del(lhs_ptr);
             return nullptr;
@@ -860,19 +986,17 @@ ast_node* nl_parse_equality(parser* p, const str* source) {
 
 [[nodiscard]]
 ast_node* nl_parse_logical_and(parser* p, const str* source) {
-    ast_node* lhs_ptr = nl_parse_equality(p, source);
+    auto lhs_ptr = nl_parse_equality(p, source);
     if (!lhs_ptr) {
         return nullptr;
     }
-
-    ast_node* rhs_ptr = nullptr;
 
     while (!parser_at_eof(p)) {
         if (!parser_consume_of(p, source, (tk_tag[]) { nl_tk_op_and }, 1)) {
             break;
         }
 
-        rhs_ptr = nl_parse_equality(p, source);
+        ast_node* rhs_ptr = nl_parse_equality(p, source);
         if (!rhs_ptr) {
             ast_node_del(lhs_ptr);
             return nullptr;
@@ -893,19 +1017,17 @@ ast_node* nl_parse_logical_and(parser* p, const str* source) {
 
 [[nodiscard]]
 ast_node* nl_parse_logical_or(parser* p, const str* source) {
-    ast_node* lhs_ptr = nl_parse_logical_and(p, source);
+    auto lhs_ptr = nl_parse_logical_and(p, source);
     if (!lhs_ptr) {
         return nullptr;
     }
-
-    ast_node* rhs_ptr = nullptr;
 
     while (!parser_at_eof(p)) {
         if (!parser_consume_of(p, source, (tk_tag[]) { nl_tk_op_or }, 1)) {
             break;
         }
 
-        rhs_ptr = nl_parse_logical_and(p, source);
+        ast_node* rhs_ptr = nl_parse_logical_and(p, source);
         if (!rhs_ptr) {
             ast_node_del(lhs_ptr);
             return nullptr;
@@ -938,7 +1060,7 @@ NL_CXX_INLINE ast_op tk_tag_to_assign_op(tk_tag t) {
 
 [[nodiscard]]
 ast_node* nl_parse_assignment(parser* p, const str* source) {
-    ast_node* dest_ptr = nl_parse_logical_or(p, source);
+    auto dest_ptr = nl_parse_logical_or(p, source);
     if (!dest_ptr) {
         return nullptr;
     }

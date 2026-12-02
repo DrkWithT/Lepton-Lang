@@ -39,11 +39,17 @@ typedef enum nl_op_t : uint8_t {
     nl_op_test_nil,     // test_nil dest
     nl_op_neg_num,      // numeric_neg dest
     nl_op_neg_log,      // logical_neg dest
+    nl_op_bit_not,       // bitnot dest
     nl_op_mod,          // op_xxx dest a1 a2...
     nl_op_mul,
     nl_op_div,
     nl_op_add,
     nl_op_sub,
+    nl_op_bit_and,    // bitand lhs, rhs
+    nl_op_bit_xor,    // bitxor lhs, rhs
+    nl_op_bit_or,     // bitor lhs, rhs
+    nl_op_bit_shl,    // shl lhs, rhs
+    nl_op_bit_shr,    // shr lhs, rhs
     nl_op_lt,
     nl_op_lte,
     nl_op_gt,
