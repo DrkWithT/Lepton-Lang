@@ -13,13 +13,12 @@ My experiment of a more expression-oriented, terse, and dynamic scripting langua
 
 ### To Do's
  1. Quality of Life:
-    - Add `printf` function.
-    - Add string indexing.
-    - Add all bitwise operators.
+    - Add all bitwise operators. **TODO**
       - `~`, `&`, `^`, `|`, `<<`, `>>`
-    - Add `dbg` expression.
     - Add character literals as small immediate integers.
       - Support lexing, parsing, etc.
+    - Add string indexing.
+    - Add `dbg` expression.
     - Add `Console` object with static methods:
       - `readln(prompt?)` that takes a prompt string or `nil` for none.
       - `printf(fmt, ...)` with format specifiers.
@@ -29,8 +28,8 @@ My experiment of a more expression-oriented, terse, and dynamic scripting langua
     - Add `Process` object with static native methods:
       - `getArg(n)`: if `n >= 0 && c <= argc`: a new string is returned, but otherwise `nil`!
  2. VM Improvements...
+    - Add GC for objects and closures. **TODO**
     - Test object bubble sorting, and then Richards benchmarks.
-    - Add GC for objects and closures.
  3. Add stdlib??
 
 ### Other Notes

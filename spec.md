@@ -6,6 +6,7 @@
 ### Changelog
  - `0.0.1`: Initial specification drafted.
  - `0.0.2`: Elaborated descriptions of boolean, integer, and string types and their representations.
+ - `0.0.3`: Update grammar rules for bitwise expressions.
 
 ### Contents
  1. [Introduction](#introduction)
@@ -84,7 +85,7 @@ SP = " "
 
 #### Expressions
 ```bnf
-<primary> ::= "nil" | "true" | "false" | <int> | <number> | <string> | <escaped-string> | <object> | <array> | <cond> | <loop> | <block-expr> | <fun-expr> | ( "dbg" <expr> ) | <pun> | <identifier> | "(" <expr> ")"
+<primary> ::= "nil" | "true" | "false" | <int> | <number> | <string> | <escaped-string> | <object> | <array> | <cond> | <loop> | <block-expr> | <fun-expr> | <dbg> | <pun> | <identifier> | "(" <expr> ")"
 <object> ::= "new" <identifier> "{" ( <tfield> ( "," <tfield> )* )? "}"
 <tfield> ::= <identifier> ":" <expr>
 <array> ::= "[" ( <expr> ( "," <expr> )* ) "]"
@@ -93,14 +94,20 @@ SP = " "
 <else-case> ::= "else" ":" <expr>
 <loop> ::= "loop" "(" <expr> ";" <expr> ";" <expr> ")" <block>
 <block-expr> ::= "{" <statement>* "}"
+<dbg> ::= "dbg" "(" <expr> ")"
 <fun-expr> ::= "fun" "(" ( <identifier> ( "," <identifier> )* )? ")" "->" <expr>
 <pun> ::= "pun" "(" <identifier> "," <expr> ")"
 <access> ::= <primary> ( ( "." <identifier> ) | ( "[" <expr> "]" ) )*
-<call> ::= <access> "(" ( <expr> ( "," <expr> )* )? ")"
+<unary> ::= ( "?" | "-" | "!" | "~" ) <access>
+<call> ::= <unary> "(" ( <expr> ( "," <expr> )* )? ")"
 <prefix> ::= ( "?" | "-" | "!" )? <call>
 <coalesce> ::= <prefix> ( "??" <prefix> )*
 <factor> ::= <coalesce> ( ( "%" | "*" | "/" ) <coalesce> )*
 <term> ::= <factor> ( ( "+" | "-" ) <factor> )*
+<bit-and> ::= <term> ( "&" <term> )*
+<bit-xor> ::= <bit-and> ( "^" <bit-and> )*
+<bit-or> ::= <bit-xor> ( "|" <bit-xor> )*
+<bit-shift> ::= <bit-or> ( ( "<<" | ">>" ) <bit-or> )*
 <compare> ::= <term> ( ( ">" | ">=" | "<"| "<=" ) <term> )*
 <equality> ::= <compare> ( ( "==" | "!=" ) <compare> )*
 <and> ::= <equality> ( "&&" <equality> )*
