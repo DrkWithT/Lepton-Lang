@@ -146,7 +146,9 @@ ast_node* nl_parse_literal(parser* p, const str* source) {
         case nl_tk_lt_hex_int:
         case nl_tk_lt_num:
         case nl_tk_lt_plain_str:
-        case nl_tk_lt_esc_str: {
+        case nl_tk_lt_esc_str:
+        case nl_tk_lt_char:
+        case nl_tk_lt_esc_char: {
             parser_consume(p, source);
 
             return nl_make_ast_ptr((ast_node) {

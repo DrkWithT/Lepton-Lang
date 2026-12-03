@@ -321,6 +321,46 @@ tk lexer_lex_string(lexer* self, const str* source, char delim) {
 }
 
 [[nodiscard]]
+tk lexer_lex_char_literal(lexer* self, const str* source) {
+    lexer_consume(self, source); // ? eat prechecked quote
+
+    const auto tk_begin = self->pos;
+    const auto tk_line = self->line;
+    const auto tk_col = self->col;
+    auto is_closed = false;
+    auto is_escaped = false;
+    auto is_validated = true;
+
+    if (!lexer_at_eos(self)) {
+        const auto c = lexer_peek_off(self, source, 0);
+
+        if (c == '\\') {
+            is_validated = lexer_scan_esc(self, source);
+            is_escaped = true;
+        } else {
+            lexer_consume(self, source);
+        }
+
+        const auto c2 = lexer_peek_off(self, source, 0);
+
+        if (c2 == '\'') {
+            lexer_consume(self, source);
+            is_closed = true;
+        } else {
+            is_validated = false;
+        }
+    }
+
+    tk_tag checked_char_tag = nl_tk_unknown;
+
+    if (is_validated && is_closed) {
+        checked_char_tag = is_escaped ? nl_tk_lt_esc_char : nl_tk_lt_char;
+    }
+
+    return mk_token(tk_begin, self->pos - tk_begin - 1, tk_line, tk_col, checked_char_tag);
+}
+
+[[nodiscard]]
 tk lexer_lex_symbolic(lexer* self, const str* source) {
     auto temp_tk = lexer_lex_while(self, source, check_like_op, nl_tk_unknown);
     const auto temp_lexeme = tk_get_lexeme(&temp_tk, source);
@@ -379,7 +419,8 @@ tk lexer_next(lexer* self, const str* source) {
         case '[': return lexer_lex_single(self, source, nl_tk_lbrack);
         case ']': return lexer_lex_single(self, source, nl_tk_rbrack);
         case '`': return lexer_lex_between(self, source, peek_1, '\0', nl_tk_comment);
-        case '\"': case '\'': return lexer_lex_string(self, source, peek_1);
+        case '\"': return lexer_lex_string(self, source, peek_1);
+        case '\'': return lexer_lex_char_literal(self, source);
         default: break;
     }
 

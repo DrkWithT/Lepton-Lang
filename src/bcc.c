@@ -759,6 +759,40 @@ bcc_result bcc_emit_literal(bcc_state* bcc, const ast_node* node, uint16_t flags
                 .with_extra = false
             };
         }
+        case nl_tk_lt_char: {
+            auto lt_char_k_id = bcc_push_konst(bcc, (value) {
+                .n = temp_lexeme.s[0],
+                .tag = nl_vtag_int
+            });
+
+            bcc_emit_inst(bcc, nl_op_mov_rk, bcc->top_reg, lt_char_k_id, 0);
+            bcc_update_curr_rc(bcc, bcc->top_reg + 1);
+
+            return (bcc_result) {
+                .n = bcc->top_reg++,
+                .flags = temp_rvalue_flags,
+                .cid = 0,
+                .domain = nl_bcc_sym_local_r,
+                .with_extra = false
+            };
+        }
+        case nl_tk_lt_esc_char: {
+            auto lt_esc_char_k_id = bcc_push_konst(bcc, (value) {
+                .n = unescape_lex_esc_seq(temp_lexeme.s + 1),
+                .tag = nl_vtag_int
+            });
+
+            bcc_emit_inst(bcc, nl_op_mov_rk, bcc->top_reg, lt_esc_char_k_id, 0);
+            bcc_update_curr_rc(bcc, bcc->top_reg + 1);
+
+            return (bcc_result) {
+                .n = bcc->top_reg++,
+                .flags = temp_rvalue_flags,
+                .cid = 0,
+                .domain = nl_bcc_sym_local_r,
+                .with_extra = false
+            };
+        }
         default: {
             bcc_report_err(bcc, "Unsupported literal found here: expected nil, boolean, name, number, or string.", bcc->line, bcc->col);
             return bcc_dud_result_v;
@@ -1230,22 +1264,54 @@ bcc_result bcc_emit_binary_normal(bcc_state* bcc, const ast_node* node, uint16_t
     op runtime_op = nl_op_nop;
 
     switch (binary_op) {
-        case nl_ast_op_mod: runtime_op = nl_op_mod; break;
-        case nl_ast_op_mul: runtime_op = nl_op_mul; break;
-        case nl_ast_op_div: runtime_op = nl_op_div; break;
-        case nl_ast_op_add: runtime_op = nl_op_add; break;
-        case nl_ast_op_sub: runtime_op = nl_op_sub; break;
-        case nl_ast_op_bitand: runtime_op = nl_op_bit_and; break;
-        case nl_ast_op_bitxor: runtime_op = nl_op_bit_xor; break;
-        case nl_ast_op_bitor: runtime_op = nl_op_bit_or; break;
-        case nl_ast_op_bitshl: runtime_op = nl_op_bit_shl; break;
-        case nl_ast_op_bitshr: runtime_op = nl_op_bit_shr; break;
-        case nl_ast_op_equals: runtime_op = nl_op_eq; break;
-        case nl_ast_op_bang_equals: runtime_op = nl_op_ne; break;
-        case nl_ast_op_lt: runtime_op = nl_op_lt; break;
-        case nl_ast_op_gt: runtime_op = nl_op_gt; break;
-        case nl_ast_op_lte: runtime_op = nl_op_lte; break;
-        case nl_ast_op_gte: runtime_op = nl_op_gte; break;
+        case nl_ast_op_mod:
+            runtime_op = nl_op_mod;
+            break;
+        case nl_ast_op_mul:
+            runtime_op = nl_op_mul;
+            break;
+        case nl_ast_op_div:
+            runtime_op = nl_op_div;
+            break;
+        case nl_ast_op_add:
+            runtime_op = nl_op_add;
+            break;
+        case nl_ast_op_sub:
+            runtime_op = nl_op_sub;
+            break;
+        case nl_ast_op_bitand:
+            runtime_op = nl_op_bit_and;
+            break;
+        case nl_ast_op_bitxor:
+            runtime_op = nl_op_bit_xor;
+            break;
+        case nl_ast_op_bitor:
+            runtime_op = nl_op_bit_or;
+            break;
+        case nl_ast_op_bitshl:
+            runtime_op = nl_op_bit_shl;
+            break;
+        case nl_ast_op_bitshr:
+            runtime_op = nl_op_bit_shr;
+            break;
+        case nl_ast_op_equals:
+            runtime_op = nl_op_eq;
+            break;
+        case nl_ast_op_bang_equals:
+            runtime_op = nl_op_ne;
+            break;
+        case nl_ast_op_lt:
+            runtime_op = nl_op_lt;
+            break;
+        case nl_ast_op_gt:
+            runtime_op = nl_op_gt;
+            break;
+        case nl_ast_op_lte:
+            runtime_op = nl_op_lte;
+            break;
+        case nl_ast_op_gte:
+            runtime_op = nl_op_gte;
+            break;
         default: break;
     }
 

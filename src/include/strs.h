@@ -61,6 +61,9 @@ int32_t str_to_i32_b16(const str* s);
 float str_to_f32(const str* s);
 
 [[nodiscard]]
+char unescape_lex_esc_seq(const char* cstr);
+
+[[nodiscard]]
 string str_clone_unescape(const str* s);
 
 

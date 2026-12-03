@@ -199,19 +199,20 @@ float str_to_f32(const str* s) {
 
 // ! Assumes that lexer.c, lexer_scan_esc() only allows `\xHH` or ASCII space escapes.
 [[nodiscard]]
-NL_CXX_INLINE char unescape_lex_esc_seq(const char* cstr) {
+char unescape_lex_esc_seq(const char* cstr) {
     switch (cstr[0]) {
         case 't': return '\t';
         case 'n': return '\n';
         case 'v': return '\v';
         case 'r': return '\r';
         case '\\': return '\\';
+        case 'x': cstr++; break;
         default: break;
     }
 
     const uint8_t temp_1 = cstr[0], temp_2 = cstr[1];
-    const uint8_t upper_hex = str_to_i32_base16 * ((temp_1 >= '0' && temp_1 <= '9') ? temp_1 - '0' : temp_1 - 'A');
-    const uint8_t lower_hex = ((temp_2 >= '0' && temp_2 <= '9') ? temp_2 - '0' : temp_2 - 'A');
+    const uint8_t upper_hex = str_to_i32_base16 * ((temp_1 >= '0' && temp_1 <= '9') ? temp_1 - '0' : temp_1 - 'A' + 10);
+    const uint8_t lower_hex = ((temp_2 >= '0' && temp_2 <= '9') ? temp_2 - '0' : temp_2 - 'A' + 10);
 
     return upper_hex + lower_hex;
 }

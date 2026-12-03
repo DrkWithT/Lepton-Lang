@@ -30,6 +30,8 @@ typedef enum nl_tk_tag_t : uint8_t {
     nl_tk_lt_num,
     nl_tk_lt_plain_str,
     nl_tk_lt_esc_str,
+    nl_tk_lt_char,
+    nl_tk_lt_esc_char,
     nl_tk_op_nullish,
     nl_tk_op_bang,
     nl_tk_op_bitnot,
