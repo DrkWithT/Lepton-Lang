@@ -1680,16 +1680,16 @@ bcc_result bcc_emit_def_binding(bcc_state* bcc, tk name_tk, const ast_node* init
         }; 
     } else {
         // ? This info should be already recorded by the previous def visits, so no nullptr checks are needed.
-        const auto found_local_info = bcc_lookup_symbol(bcc, var_name, nl_bcc_sym_local_r, 'L');
+        const syminfo found_local_info = *bcc_lookup_symbol(bcc, var_name, nl_bcc_sym_local_r, 'L');
 
         const auto reserved_init_result = bcc_emit_next(bcc, initializer, bcc_flag_unset_n(flags, (uint16_t[]) { nl_bcc_cf_in_of_lhs }, 1));
         const auto reserved_init_reg = bcc_normalize_to_local_reg(bcc, reserved_init_result);
 
-        bcc_emit_inst(bcc, nl_op_mov_rr, found_local_info->n, reserved_init_reg, 0);
+        bcc_emit_inst(bcc, nl_op_mov_rr, found_local_info.n, reserved_init_reg, 0);
         bcc_update_curr_rc(bcc, bcc->top_reg);
 
         return (bcc_result) {
-            .n = found_local_info->n,
+            .n = found_local_info.n,
             .flags = flags,
             .cid = reserved_init_result.cid,
             .domain = nl_bcc_sym_local_r,

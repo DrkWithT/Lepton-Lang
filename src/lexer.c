@@ -405,7 +405,7 @@ tk lexer_next(lexer* self, const str* source) {
         return mk_token(self->end, 1, self->line, self->col + 1, nl_tk_eof);
     }
 
-    const auto peek_1 = lexer_peek_off(self, source, 0);
+    const char peek_1 = lexer_peek_off(self, source, 0), peek_2 = lexer_peek_off(self, source, 1);
 
     switch (peek_1) {
         case '.': return lexer_lex_single(self, source, nl_tk_dot);
@@ -426,7 +426,7 @@ tk lexer_next(lexer* self, const str* source) {
 
     if (check_spaces(peek_1)) {
         return lexer_lex_while(self, source, check_spaces, nl_tk_spaces);
-    } else if (peek_1 == '0') {
+    } else if (peek_1 == '0' && (peek_2 == 'x' || peek_2 == 'b')) {
         return lexer_lex_based_int(self, source);
     } else if (check_digit(peek_1)) {
         return lexer_lex_number(self, source);

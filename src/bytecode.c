@@ -82,9 +82,9 @@ void chunk_del(void *c) {
 program program_dud() {
     return (program) {
         .pool_s = {
-            .mem = dynbuf_dud(),
             .free_ids = dynbuf_dud(),
             .deleter = nullptr,
+            .mem = nullptr,
             .obj_size = 0,
             .cost = 0,
             .gc_cost = 0,
@@ -93,9 +93,9 @@ program program_dud() {
             .tenure_id = 0
         },
         .pool_o = {
-            .mem = dynbuf_dud(),
             .free_ids = dynbuf_dud(),
             .deleter = nullptr,
+            .mem = nullptr,
             .obj_size = 0,
             .cost = 0,
             .gc_cost = 0,
@@ -104,9 +104,9 @@ program program_dud() {
             .tenure_id = 0
         },
         .pool_c = {
-            .mem = dynbuf_dud(),
             .free_ids = dynbuf_dud(),
             .deleter = nullptr,
+            .mem = nullptr,
             .obj_size = 0,
             .cost = 0,
             .gc_cost = 0,
