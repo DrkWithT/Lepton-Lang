@@ -1,7 +1,7 @@
-#include "gc.h"
-#include "strs.h"
-#include "table.h"
-#include "closures.h"
+#include "common/strs.h"
+#include "runtime/types/closures.h"
+#include "runtime/types/table.h"
+#include "runtime/gc/gc.h"
 
 
 static constexpr gc_packet nl_gc_dud_packet_v = {

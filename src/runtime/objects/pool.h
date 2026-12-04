@@ -1,6 +1,6 @@
 #pragma once
 
-#include "dynbuf.h"
+#include "common/dynbuf.h"
 
 
 
@@ -90,7 +90,7 @@ NL_CXX_INLINE entity_handle ent_pool_get(const ent_pool* self, int32_t id) {
     }
 
     return (entity_handle) {
-        .p = ((const uint8_t*) self->mem) + (self->obj_size * id),
+        .p = ((const uint8_t*) self->mem) + (self->obj_size * (size_t) id),
         .id = id
     };
 }
@@ -102,7 +102,7 @@ NL_CXX_INLINE entity_handle_mut ent_pool_get_mut(ent_pool* self, int32_t id) {
     }
 
     return (entity_handle_mut) {
-        .p = ((uint8_t*) self->mem) + (self->obj_size * id),
+        .p = ((uint8_t*) self->mem) + (self->obj_size * (size_t) id),
         .id = id
     };
 }
@@ -110,7 +110,7 @@ NL_CXX_INLINE entity_handle_mut ent_pool_get_mut(ent_pool* self, int32_t id) {
 [[nodiscard]]
 NL_CXX_INLINE entity_handle ent_pool_get_unchecked(const ent_pool* self, int32_t id) {
     return (entity_handle) {
-        .p = ((const uint8_t*) self->mem) + (self->obj_size * id),
+        .p = ((const uint8_t*) self->mem) + (self->obj_size * (size_t) id),
         .id = id
     };
 }
@@ -118,7 +118,7 @@ NL_CXX_INLINE entity_handle ent_pool_get_unchecked(const ent_pool* self, int32_t
 [[nodiscard]]
 NL_CXX_INLINE entity_handle_mut ent_pool_get_mut_unchecked(ent_pool* self, int32_t id) {
     return (entity_handle_mut) {
-        .p = ((uint8_t*) self->mem) + (self->obj_size * id),
+        .p = ((uint8_t*) self->mem) + (self->obj_size * (size_t) id),
         .id = id
     };
 }

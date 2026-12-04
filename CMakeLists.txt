@@ -27,7 +27,7 @@ target_sources(neu_impl PRIVATE
 add_executable(neu "${NEU_SRCS}/main.c")
 target_include_directories(neu PRIVATE "${NEU_INCLUDES}")
 target_link_libraries(neu PRIVATE neu_impl m)
-target_compile_options(neu PRIVATE "${EXTRA_CC_WARNS}")
+target_compile_options(neu PRIVATE "-Wshadow" "-Wsign-conversion")
 
 if (DEFINED NEU_SANITIZER_OPTS)
     target_link_options(neu PRIVATE "-fsanitize=address")

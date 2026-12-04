@@ -1,7 +1,7 @@
 #pragma once
 
-#include "value.h"
-#include "pool.h"
+#include "runtime/types/value.h"
+#include "runtime/objects/pool.h"
 
 
 
