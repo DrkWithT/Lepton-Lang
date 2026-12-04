@@ -85,8 +85,8 @@ int main(int argc, const char* argv[]) {
         .max_closures = 8192
     });
 
-    nl_driver_add_native_function(&neu_app, (str) { .s = "assert", .n = 6 }, neu_native_assert);
-    nl_driver_add_native_function(&neu_app, (str) { .s = "printf", .n = 6 }, nl_native_printf);
+    nl_driver_add_native_function(&neu_app, str_from_cstr("assert"), neu_native_assert);
+    nl_driver_add_native_function(&neu_app, str_from_cstr("printf"), nl_native_printf);
 
     const auto status = nl_driver_run(&neu_app, argv, argc);
 

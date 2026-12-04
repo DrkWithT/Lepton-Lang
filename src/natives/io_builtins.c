@@ -4,6 +4,7 @@
 
 [[nodiscard]]
 bool nl_native_printf(context* c, uint8_t argc) {
+    // ! + 2 from layout's BP: | RET-REG === SELF === BP | CALLEE-VALUE | LOCAL_REGS, etc....
     const value* args_it = c->stack_bp + 2;
     const int32_t fmt_string_id = (args_it[0].tag == nl_vtag_str) ? args_it[0].n : -1;
     const string* const fmt_string = ent_pool_get(&c->pool_s, fmt_string_id).p;

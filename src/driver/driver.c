@@ -156,7 +156,6 @@ int nl_driver_run(driver* d, const char* argv[], int arg_count) {
         return 1;
     }
 
-    // ! FIXME: chunk 0's bc pointer is invalidated somehow to nullptr.
     auto bc_program = nl_bcc_compile_tu(&d->compiler, &ast);
 
     if (!bc_program.gv) {
