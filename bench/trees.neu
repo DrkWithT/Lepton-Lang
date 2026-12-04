@@ -56,6 +56,6 @@ def testTree = fun (items, n) -> {
 
 def sample = [28, 40, 6, 4, 33, 16, 12, 38, 17, 33, 8, 12, 37, 9, 25, 47], junkIters = 690;
 
-loop (; junkIters > 0; junkIters -= 1) {
+loop (nil ; junkIters > 0; junkIters -= 1) {
     def foo = testTree(sample, 16);
 }

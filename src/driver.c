@@ -67,11 +67,11 @@ void driver_process_argv(driver* d, const char* argv[], int arg_count) {
 }
 
 void driver_warn_bad_args_and_exit(driver* d) {
-    puts("\x1b[1;31mLepton v0.0.1\x1b[0m\nBy: DrkWithT\nOptions:\n\t-h: show usage information.\n\t-d: dump bytecode or debug logs.\n\t-r: run a Lepton file.\n");
+    puts("\x1b[1;31mLepton v0.0.2\x1b[0m\nBy: DrkWithT\nOptions:\n\t-h: show usage information.\n\t-d: dump bytecode or debug logs.\n\t-r: run a Lepton file.\n");
 }
 
 void driver_show_help_and_exit(driver* d) {
-    puts("\x1b[1;36mLepton v0.0.1\x1b[0m\nBy: DrkWithT\nOptions:\n\t-h: show usage information.\n\t-d: dump bytecode or debug logs.\n\t-r: run a Lepton file.\n");
+    puts("\x1b[1;36mLepton v0.0.2\x1b[0m\nBy: DrkWithT\nOptions:\n\t-h: show usage information.\n\t-d: dump bytecode or debug logs.\n\t-r: run a Lepton file.\n");
 }
 
 void driver_show_version_and_exit(driver* d) {
