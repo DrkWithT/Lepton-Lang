@@ -1,0 +1,61 @@
+`
+    test GC on many throwaway BSTs
+    provided by random.org: 16 random integers 1 to 50
+`
+
+def makeNode = fun (data, left, right) -> new nil {
+    n: data,
+    l: left,
+    r: right
+};
+
+def putNode = fun (root, node) -> {
+    def prev = nil, curr = root, x = node.n, dir = 0;
+
+    loop (nil; curr != nil ; nil) {
+        cond {
+            x < curr.n: {
+                prev = curr;
+                curr = curr.l;
+                dir = -1;
+            },
+            x > curr.n: {
+                prev = curr;
+                curr = curr.r;
+                dir = 1;
+            },
+            else: {
+                dir = 0;
+                break nil;
+            }
+        }
+    }
+
+    cond {
+        dir == -1: {
+            prev.l = node;
+        },
+        dir == 1: {
+            prev.r = node;
+        },
+        else: {}
+    }
+};
+
+
+def testTree = fun (items, n) -> {
+    def root = makeNode(items[0], nil, nil);
+    def itemPos = 1;
+
+    loop (nil; itemPos < n; itemPos += 1) {
+        def temp = items[itemPos];
+
+        putNode(root, makeNode(temp, nil, nil));
+    }
+};
+
+def sample = [28, 40, 6, 4, 33, 16, 12, 38, 17, 33, 8, 12, 37, 9, 25, 47], junkIters = 690;
+
+loop (; junkIters > 0; junkIters -= 1) {
+    def foo = testTree(sample, 16);
+}
