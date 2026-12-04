@@ -190,6 +190,7 @@ context context_new(program pg, size_t shape_capacity) {
         .pool_o = pg.pool_o,
         .pool_c = pg.pool_c,
         .shapes = shapes,
+        .collector = gc_new(0x10000, vm_stack_buf, nl_default_stack_size),
         .chunks = pg.chunks,
         .frames = frame_stack,
         .stack = vm_stack_buf,
@@ -214,6 +215,7 @@ void context_del(context* c) {
     ent_pool_del(&c->pool_c);
 
     shm_del(&c->shapes);
+    gc_del(&c->collector);
 
     dynbuf_del(&c->chunks);
     dynbuf_del(&c->frames);
@@ -257,6 +259,7 @@ upvalue context_mk_upvalue_from(context* c, uint16_t uv_cid, uint16_t uv_reg_slo
 
 [[nodiscard]]
 value context_try_closurify(context* c, uint16_t chunk_id) {
+    // todo: use gc_collect(&c->collector, &c->pool_o, &c->pool_s, &c->pool_c, c->stack_bp);
     chunk* closure_chunk = dynbuf_get_mut_unchecked(&c->chunks, chunk_id);
     const uint32_t* upvalue_metadata = closure_chunk->upval_entries;
     const auto upvalue_count = closure_chunk->upvals_n;
@@ -323,6 +326,9 @@ bool context_invoke_with(context* c, value callee, uint16_t result_reg, uint8_t 
 
 [[nodiscard]]
 entity_handle_mut context_create_with_trait(context* c, value trait_v, uint16_t initial_named_props_n) {
+    // ! IMPORTANT: Attempt GC collection just before creating a new object. There is a check for a GC threshold to avoid unneeded GC cycles.
+    gc_collect(&c->collector, &c->pool_o, &c->pool_s, &c->pool_c, c->stack_bp);
+
     int32_t trait_object_id = -1;
 
     if (trait_v.tag == nl_vtag_obj) {
@@ -348,6 +354,9 @@ entity_handle_mut context_create_with_trait(context* c, value trait_v, uint16_t 
 
 [[nodiscard]]
 entity_handle_mut context_create_array(context* c, const value* window, uint16_t length) {
+    // ! IMPORTANT: Attempt GC collection just before creating a new object. There is a check for a GC threshold to avoid unneeded GC cycles.
+    gc_collect(&c->collector, &c->pool_o, &c->pool_s, &c->pool_c, c->stack_bp);
+
     NL_ALLOC_N(length, value, temp_item_buf, __FILE__, __LINE__)
 
     memcpy(temp_item_buf, window, sizeof(value) * length);

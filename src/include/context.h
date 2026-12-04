@@ -3,6 +3,7 @@
 #include "bytecode.h"
 #include "closures.h"
 #include "shape_manager.h"
+#include "gc.h"
 
 
 
@@ -37,6 +38,7 @@ typedef struct nl_context_t {
     ent_pool pool_o;    // objects (metatables)
     ent_pool pool_c;    // closures
     shm shapes;         // shape manager
+    gc collector;       // the chad generational GC vs. the virgin, naive mark-and-sweep GC*
     dynbuf chunks;
     dynbuf frames;
     value* stack;       // all register slots
