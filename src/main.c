@@ -1,6 +1,6 @@
-#include "driver.h"
-#include "context.h"
-#include "io_builtins.h"
+#include "driver/driver.h"
+#include "runtime/vm/context.h"
+#include "natives/io_builtins.h"
 
 
 
