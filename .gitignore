@@ -68,6 +68,7 @@ vcpkg_installed/
 # test output & cache
 Testing/
 .cache/
+.clice/
 bc_dump*.txt
 *profile.json
 *.gz
