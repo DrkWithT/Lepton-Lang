@@ -49,8 +49,10 @@ ent_pool ent_pool_new(size_t object_size, int32_t capacity, nl_deleter_t df) {
     }
 
     // ! IMPORTANT: presize the reserved buffer for all objects that will be managed, avoiding a false nullptr upon indexing otherwise: this internal dynbuf would be incorrectly "empty".
-    auto temp_mem = dynbuf_new(object_size, capacity, df);
-    dynbuf_lazy_pre_size(&temp_mem, capacity);
+    void* temp_mem = calloc(capacity, object_size);
+    if (!temp_mem) {
+        NL_PANIC("Failed to allocate memory for entity pool here.", __FILE__, __LINE__)
+    }
 
     auto temp_free_ids = dynbuf_new(sizeof(int32_t), capacity, nullptr);
     auto temp_young_ids = dynbuf_new(sizeof(int32_t), capacity, nullptr);
@@ -72,19 +74,33 @@ ent_pool ent_pool_new(size_t object_size, int32_t capacity, nl_deleter_t df) {
 }
 
 void ent_pool_del(ent_pool* self) {
-    dynbuf_del(&self->mem);
+    const auto entity_size = self->obj_size;
+
+    if (self->mem != nullptr) {
+        for (int32_t del_id = 0; del_id < self->next_id; del_id++) {
+            self->deleter(((uint8_t*) self->mem) + (del_id * entity_size));
+        }
+        free(self->mem);
+        self->mem = nullptr;
+    }
+
     dynbuf_del(&self->free_ids);
     dynbuf_del(&self->young_ids);
-    free(self->metadata);
+    
+    if (self->metadata != nullptr) {
+        free(self->metadata);
+        self->metadata = nullptr;
+    }
 }
 
 [[nodiscard]]
 entity_handle_mut ent_pool_add(ent_pool* self, const void* object_p) {
     auto dest_id = ent_pool_gen_id(self);
-    auto dest_cell = dynbuf_get_mut(&self->mem, dest_id);
+    auto dest_cell = ((uint8_t*) self->mem) + (dest_id * self->obj_size);
 
     memcpy(dest_cell, object_p, self->obj_size);
     self->metadata[dest_id] = nl_defaults_bitmask;
+    self->cost += self->obj_size;
 
     return (entity_handle_mut) {
         .p = dest_cell,
@@ -98,16 +114,18 @@ void ent_pool_erase(ent_pool* self, int32_t cell_id) {
     }
 
     if (self->deleter != nullptr) {
-        self->deleter(dynbuf_get_mut(&self->mem, cell_id));
+        self->deleter(((uint8_t*) self->mem) + (cell_id * self->obj_size));
     }
 
     dynbuf_push(&self->free_ids, &cell_id);
+    self->cost -= self->obj_size;
 }
 
 void ent_pool_erase_unchecked(ent_pool* self, int32_t cell_id) {
     if (self->deleter != nullptr) {
-        self->deleter(dynbuf_get_mut(&self->mem, cell_id));
+        self->deleter(((uint8_t*) self->mem) + (cell_id * self->obj_size));
     }
 
     dynbuf_push(&self->free_ids, &cell_id);
+    self->cost -= self->obj_size;
 }

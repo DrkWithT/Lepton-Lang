@@ -41,10 +41,11 @@ typedef struct nl_entity_handle_t {
  */
 typedef struct nl_entity_pool_t {
     /// Mem: | ... object-0-bits ... | ... object-1-bits ... | ... object-2-bits ... | ... |
-    dynbuf mem;         // stores memory with object bits in-place
+    // dynbuf mem;         // stores memory with object bits in-place
     dynbuf free_ids;    // stores int32_t values in-place
     dynbuf young_ids;   // tracks recent, very collectible objects
     nl_deleter_t deleter;
+    void* mem;
     uint8_t* metadata;  // GC metadata for all object IDs
     size_t obj_size;    // size in bytes of type
     size_t cost;        // current "score" of pooled memory usage
@@ -69,12 +70,12 @@ NL_CXX_INLINE bool ent_pool_gc_ripe(const ent_pool* p) {
 
 [[nodiscard]]
 NL_CXX_INLINE void* ent_pool_data_mut(ent_pool* self) {
-    return self->mem.data;
+    return self->mem;
 }
 
 [[nodiscard]]
 NL_CXX_INLINE const void* ent_pool_data(ent_pool* self) {
-    return self->mem.data;
+    return self->mem;
 }
 
 [[nodiscard]]
@@ -84,24 +85,24 @@ NL_CXX_INLINE int32_t ent_pool_max_id(const ent_pool* self) {
 
 [[nodiscard]]
 NL_CXX_INLINE entity_handle ent_pool_get(const ent_pool* self, int32_t id) {
-    if (id < 0 || id >= self->max_id) {
-        NL_PANIC("Invalid ID passed to immutable ent_pool_get(): expected id in [0; max_id)", __FILE__, __LINE__)
+    if (id < 0 || id >= self->next_id) {
+        NL_PANIC("Invalid ID passed to immutable ent_pool_get(): expected id in [0; next_id)", __FILE__, __LINE__)
     }
 
     return (entity_handle) {
-        .p = dynbuf_get(&self->mem, id),
+        .p = ((const uint8_t*) self->mem) + (self->obj_size * id),
         .id = id
     };
 }
 
 [[nodiscard]]
 NL_CXX_INLINE entity_handle_mut ent_pool_get_mut(ent_pool* self, int32_t id) {
-    if (id < 0 || id >= self->max_id) {
-        NL_PANIC("Invalid ID passed to mutating ent_pool_get_mut(): expected id in [0; max_id)", __FILE__, __LINE__)
+    if (id < 0 || id >= self->next_id) {
+        NL_PANIC("Invalid ID passed to mutating ent_pool_get_mut(): expected id in [0; next_id)", __FILE__, __LINE__)
     }
 
     return (entity_handle_mut) {
-        .p = dynbuf_get_mut(&self->mem, id),
+        .p = ((uint8_t*) self->mem) + (self->obj_size * id),
         .id = id
     };
 }
@@ -109,7 +110,7 @@ NL_CXX_INLINE entity_handle_mut ent_pool_get_mut(ent_pool* self, int32_t id) {
 [[nodiscard]]
 NL_CXX_INLINE entity_handle ent_pool_get_unchecked(const ent_pool* self, int32_t id) {
     return (entity_handle) {
-        .p = dynbuf_get_unchecked(&self->mem, id),
+        .p = ((const uint8_t*) self->mem) + (self->obj_size * id),
         .id = id
     };
 }
@@ -117,7 +118,7 @@ NL_CXX_INLINE entity_handle ent_pool_get_unchecked(const ent_pool* self, int32_t
 [[nodiscard]]
 NL_CXX_INLINE entity_handle_mut ent_pool_get_mut_unchecked(ent_pool* self, int32_t id) {
     return (entity_handle_mut) {
-        .p = dynbuf_get_mut_unchecked(&self->mem, id),
+        .p = ((uint8_t*) self->mem) + (self->obj_size * id),
         .id = id
     };
 }

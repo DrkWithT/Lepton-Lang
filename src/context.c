@@ -1,4 +1,5 @@
 #include <math.h>
+#include <assert.h>
 #include "strs.h"
 #include "context.h"
 #include "closures.h"
@@ -343,7 +344,7 @@ entity_handle_mut context_create_with_trait(context* c, value trait_v, uint16_t 
         .ivals = temp_ivals,
         .shape_id = 0,
         .proto_obj_id = trait_object_id,
-        .prop_n = initial_named_props_n,
+        .prop_n = 0,
         .prop_cap = initial_named_props_n,
         .item_n = 0,
         .item_cap = 4
@@ -431,7 +432,10 @@ void context_init_property(context* c, value object_v, uint16_t key_id, value in
             if (target_shape_transitions_list->keys[transit_pos] == key_id) {
                 // ! Shape transitions always start from blank {}, and each new transition in additive order is placed for each new property. Also, the number of properties added in such an order is already known to BCC. We only need to update the next property slot for this object.
                 target_object->shape_id = target_shape_transitions_list->dest_ids[transit_pos];
-                target_object->pvals[target_object->prop_n++] = initial_v;
+
+                // assert(target_object->prop_n < target_object->prop_cap); // ! enable on debug builds
+                target_object->pvals[target_object->prop_n] = initial_v;
+                target_object->prop_n += 1;
 
                 return;
             }
@@ -439,7 +443,7 @@ void context_init_property(context* c, value object_v, uint16_t key_id, value in
     }
 
     shape* const target_object_shape = shm_get_shape_mut_unchecked(&c->shapes, target_object->shape_id);
-    const auto duped_object_shape_next_pos = target_object_shape->entries.n;
+    const auto duped_object_shape_next_pos = target_object->prop_n;
     const auto duped_object_shape_cap = duped_object_shape_next_pos + 1;
 
     NL_ALLOC_N(duped_object_shape_cap, shape_ent, duped_shape_entries_raw, __FILE__, __LINE__)
@@ -473,6 +477,7 @@ void context_init_property(context* c, value object_v, uint16_t key_id, value in
 
     target_object->shape_id = fresh_shape_id;
     target_object->pvals[duped_object_shape_next_pos] = initial_v;
+    target_object->prop_n = duped_object_shape_next_pos + 1;
 
     sht_add_transit(target_shape_transitions_list, key_id, fresh_shape_id);
 }
