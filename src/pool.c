@@ -53,12 +53,15 @@ ent_pool ent_pool_new(size_t object_size, int32_t capacity, nl_deleter_t df) {
     dynbuf_lazy_pre_size(&temp_mem, capacity);
 
     auto temp_free_ids = dynbuf_new(sizeof(int32_t), capacity, nullptr);
-
+    auto temp_young_ids = dynbuf_new(sizeof(int32_t), capacity, nullptr);
+    NL_ALLOC_N(capacity, uint8_t, temp_metadata, __FILE__, __LINE__)
 
     return (ent_pool) {
         .mem = temp_mem,
         .free_ids = temp_free_ids,
+        .young_ids = temp_young_ids,
         .deleter = df,
+        .metadata = temp_metadata,
         .obj_size = object_size,
         .cost = 0,
         .gc_cost = ent_pool_calc_gc_cost(object_size, capacity, 2, 3),  // ! GC collect this pool if ~ 67% is full.
@@ -71,6 +74,8 @@ ent_pool ent_pool_new(size_t object_size, int32_t capacity, nl_deleter_t df) {
 void ent_pool_del(ent_pool* self) {
     dynbuf_del(&self->mem);
     dynbuf_del(&self->free_ids);
+    dynbuf_del(&self->young_ids);
+    free(self->metadata);
 }
 
 [[nodiscard]]
@@ -79,6 +84,7 @@ entity_handle_mut ent_pool_add(ent_pool* self, const void* object_p) {
     auto dest_cell = dynbuf_get_mut(&self->mem, dest_id);
 
     memcpy(dest_cell, object_p, self->obj_size);
+    self->metadata[dest_id] = nl_defaults_bitmask;
 
     return (entity_handle_mut) {
         .p = dest_cell,
@@ -88,18 +94,20 @@ entity_handle_mut ent_pool_add(ent_pool* self, const void* object_p) {
 
 void ent_pool_erase(ent_pool* self, int32_t cell_id) {
     if (cell_id <= self->tenure_id || cell_id >= self->max_id) {
-        NL_PANIC("Expected ID between [0; max_id) passed to ent_pool_erase()!", __FILE__, __LINE__)
+        return;
     }
 
     if (self->deleter != nullptr) {
         self->deleter(dynbuf_get_mut(&self->mem, cell_id));
-        dynbuf_push(&self->free_ids, &cell_id);
     }
+
+    dynbuf_push(&self->free_ids, &cell_id);
 }
 
 void ent_pool_erase_unchecked(ent_pool* self, int32_t cell_id) {
     if (self->deleter != nullptr) {
         self->deleter(dynbuf_get_mut(&self->mem, cell_id));
-        dynbuf_push(&self->free_ids, &cell_id);
     }
+
+    dynbuf_push(&self->free_ids, &cell_id);
 }
