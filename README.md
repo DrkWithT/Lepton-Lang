@@ -13,6 +13,7 @@ My experiment of a more expression-oriented, terse, and dynamic scripting langua
 
 ### To Do's
  1. Quality of Life:
+    - Add GC support for closures.
     - Add string indexing.
     - Add `dbg` expression.
     - Add `Console` object with static methods:
@@ -23,10 +24,10 @@ My experiment of a more expression-oriented, terse, and dynamic scripting langua
       - `setPrecision(unit: char)`: `s` for seconds, `m` for milliseconds.
     - Add `Process` object with static native methods:
       - `getArg(n)`: if `n >= 0 && c <= argc`: a new string is returned, but otherwise `nil`!
- 2. VM Improvements...
-    - Add GC for objects. **TODO**
+ 2. Misc. Improvements...
+    - Add unit test support.
+    - Add `ARCHITECTURE.md`.
     - Test Richards benchmark.
-    - Add GC support for closures and strings.
  3. Add stdlib??
 
 ### Other Notes

@@ -15,9 +15,10 @@
                 "CMAKE_BUILD_TYPE": "Debug",
                 "CMAKE_COMPILE_WARNING_AS_ERROR": "ON",
                 "CMAKE_RUNTIME_OUTPUT_DIRECTORY": "${sourceDir}/build",
-                "NEU_INCLUDES": "${sourceDir}/src/include",
+                "NEU_INCLUDES": "${sourceDir}/src",
                 "NEU_SRCS": "${sourceDir}/src",
-                "NEU_SANITIZER_OPTS": "ON"
+                "NEU_SANITIZER_OPTS": "ON",
+                "EXTRA_CC_WARNS": "-Wshadowing -Wsign-conversion"
             }
         },
         {
@@ -30,8 +31,9 @@
                 "CMAKE_BUILD_TYPE": "Release",
                 "CMAKE_COMPILE_WARNING_AS_ERROR": "ON",
                 "CMAKE_RUNTIME_OUTPUT_DIRECTORY": "${sourceDir}/build",
-                "NEU_INCLUDES": "${sourceDir}/src/include",
-                "NEU_SRCS": "${sourceDir}/src"
+                "NEU_INCLUDES": "${sourceDir}/src",
+                "NEU_SRCS": "${sourceDir}/src",
+                "EXTRA_CC_WARNS": "-Wshadowing -Wsign-conversion"
             }
         },
         {
@@ -44,8 +46,9 @@
                 "CMAKE_BUILD_TYPE": "RelWithDebInfo",
                 "CMAKE_COMPILE_WARNING_AS_ERROR": "ON",
                 "CMAKE_RUNTIME_OUTPUT_DIRECTORY": "${sourceDir}/build",
-                "NEU_INCLUDES": "${sourceDir}/src/include",
-                "NEU_SRCS": "${sourceDir}/src"
+                "NEU_INCLUDES": "${sourceDir}/src",
+                "NEU_SRCS": "${sourceDir}/src",
+                "EXTRA_CC_WARNS": "-Wshadowing -Wsign-conversion"
             }
         }
     ]
