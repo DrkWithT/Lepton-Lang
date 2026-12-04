@@ -67,17 +67,17 @@ void driver_process_argv(driver* d, const char* argv[], int arg_count) {
 }
 
 void driver_warn_bad_args_and_exit(driver* d) {
-    puts("\x1b[1;31mLepton v0.0.2\x1b[0m\nBy: DrkWithT\nOptions:\n\t-h: show usage information.\n\t-d: dump bytecode or debug logs.\n\t-r: run a Lepton file.\n");
+    fprintf(stderr, "\x1b[1;31mLepton v%u.%u.%u\x1b[0m\nBy: DrkWithT\nOptions:\n\t-h: show usage information.\n\t-d: dump bytecode or debug logs.\n\t-r: run a Lepton file.\n", d->config.version_major, d->config.version_minor, d->config.version_patch);
 }
 
 void driver_show_help_and_exit(driver* d) {
-    puts("\x1b[1;36mLepton v0.0.2\x1b[0m\nBy: DrkWithT\nOptions:\n\t-h: show usage information.\n\t-d: dump bytecode or debug logs.\n\t-r: run a Lepton file.\n");
+    fprintf(stdout, "\x1b[1;36mLepton v%u.%u.%u\x1b[0m\nBy: DrkWithT\nOptions:\n\t-h: show usage information.\n\t-d: dump bytecode or debug logs.\n\t-r: run a Lepton file.\n", d->config.version_major, d->config.version_minor, d->config.version_patch);
 }
 
 void driver_show_version_and_exit(driver* d) {
     const auto config_ref = &d->config;
 
-    fprintf(stdout, "\x1b[1;36m%s v%u.%u.%u\x1b[0m -- By: DrkWithT (GitHub)\n", config_ref->codename_cstr_literal, config_ref->version_major, config_ref->version_minor, config_ref->version_patch);
+    fprintf(stdout, "\x1b[1;36m%s v%u.%u.%u\x1b[0m -- By: DrkWithT (GitHub)\n", d->config.codename_cstr_literal, d->config.version_major, d->config.version_minor, d->config.version_patch);
 }
 
 [[nodiscard]]
@@ -125,6 +125,8 @@ int nl_driver_run(driver* d, const char* argv[], int arg_count) {
     driver_process_argv(d, argv, arg_count);
 
     if (d->option_flags & driver_opt_show_arg_err || d->option_flags == 0) {
+        driver_show_help_and_exit(d);
+
         return 1;
     } else if (d->option_flags & driver_opt_show_help) {
         driver_show_help_and_exit(d);

@@ -79,7 +79,7 @@ int main(int argc, const char* argv[]) {
         .lepton_lexicals = lepton_lexical_specials,
         .version_major = 0,
         .version_minor = 2,
-        .version_patch = 0,
+        .version_patch = 2,
         .max_strings = 1024,
         .max_objects = 16384,
         .max_closures = 8192
