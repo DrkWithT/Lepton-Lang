@@ -4,6 +4,7 @@
 #include "runtime/gc/gc.h"
 
 
+
 static constexpr gc_packet nl_gc_dud_packet_v = {
     .id = -1,
     .d = nl_gc_dom_noop,
@@ -16,32 +17,28 @@ static constexpr uint8_t nl_gc_coming_of_age_v = 4;
 
 
 
-void gc_push_packet(gc* g, gc_packet packet) {
-    const auto pos = g->ring_cap - 1;
+NL_CXX_INLINE bool gc_queue_is_empty(const gc* g) {
+    return g->ring_head == g->ring_tail;
+}
 
-    if (pos >= g->ring_tail) {
-        g->packet_ring[pos] = packet;
-        g->ring_head++;
-    }
+void gc_push_packet(gc* g, gc_packet packet) {
+    g->packet_ring[g->ring_head] = packet;
+    g->ring_head++;
+    g->ring_head &= (g->ring_cap - 1);
 }
 
 [[nodiscard]]
 gc_packet gc_pop_packet(gc* g) {
-    const auto pos = g->ring_cap - 1;
-
-    if (pos < g->ring_head) {
-        const auto temp = g->packet_ring[pos];
+    if (!gc_queue_is_empty(g)) {
+        const auto temp = g->packet_ring[g->ring_tail];
 
         g->ring_tail++;
+        g->ring_tail &= (g->ring_cap - 1);
 
         return temp;
     }
 
     return nl_gc_dud_packet_v;
-}
-
-NL_CXX_INLINE bool gc_queue_is_empty(const gc* g) {
-    return g->ring_head == g->ring_tail;
 }
 
 
@@ -76,9 +73,49 @@ void gc_mark(gc* g, ent_pool* objects, ent_pool* strings, ent_pool* closures, gc
     const auto entity_domain = packet.d;
     const auto entity_metadata = packet.metadata;
 
-    if (entity_id == -1 || (entity_metadata & nl_reach_bitmask) != 0) {
+    ent_pool* target_domain_pool = nullptr;
+
+    switch (entity_domain) {
+        case nl_gc_dom_objects:
+            target_domain_pool = objects;
+            break;
+        case nl_gc_dom_strings:
+            target_domain_pool = strings;
+            break;
+        case nl_gc_dom_closures:
+            target_domain_pool = closures;
+            break;
+        default:
+            break;
+    }
+
+    if (!target_domain_pool) {
+        return;
+    } else if (entity_id <= target_domain_pool->tenure_id) {
+        // ! IMPORTANT: do not delete immortal builtin objects below this ID to avoid use-after-frees.
         return;
     }
+
+    target_domain_pool->metadata[entity_id] |= nl_reach_bitmask;
+
+    const uint8_t curr_metadata = target_domain_pool->metadata[entity_id];
+
+    if ((curr_metadata & nl_age_bitmask) < nl_gc_coming_of_age_v) {
+        // ! Case 1: young object
+        // ? Lookup and dispatch the appropriate child queueing function based on whether an object, string, or closure was visited. This eliminates an extra branch and check.
+        gc_queuer_table[entity_domain](g, target_domain_pool, entity_id);
+    } else if ((curr_metadata & nl_dirty_bitmask) != 0) {
+        // ! Case 2: old and dirty object
+        gc_queuer_table[entity_domain](g, target_domain_pool, entity_id);
+        target_domain_pool->metadata[entity_id] &= (uint8_t) ~nl_dirty_bitmask;
+    } // ! Case 3: old and clean objects must be safe skips in converse of cases 1 and 2.
+}
+
+void gc_mark_full(gc* g, ent_pool* objects, ent_pool* strings, ent_pool* closures, gc_packet next_packet) {
+    const auto entity_id = next_packet.id;
+    const auto gc_action = next_packet.a;
+    const auto entity_domain = next_packet.d;
+    const auto entity_metadata = next_packet.metadata;
 
     ent_pool* target_domain_pool = nullptr;
 
@@ -98,10 +135,12 @@ void gc_mark(gc* g, ent_pool* objects, ent_pool* strings, ent_pool* closures, gc
 
     if (!target_domain_pool) {
         return;
+    } else if (entity_id <= target_domain_pool->tenure_id || (target_domain_pool->metadata[entity_id] & nl_reach_bitmask) != 0) {
+        return;
     }
 
-    target_domain_pool->metadata[entity_id] |= nl_reach_bitmask;
     gc_queuer_table[entity_domain](g, target_domain_pool, entity_id);
+    target_domain_pool->metadata[entity_id] |= nl_reach_bitmask;
 }
 
 void gc_queue_none([[maybe_unused]] gc* g, [[maybe_unused]] ent_pool* pool, [[maybe_unused]] int32_t id) {}
@@ -140,9 +179,8 @@ void gc_queue_closure_children([[maybe_unused]] gc* c, [[maybe_unused]] ent_pool
 }
 
 [[nodiscard]]
-gc gc_new(int32_t queue_capacity, value* vm_stack_p, int32_t stack_size) {
-    const auto checked_capacity = queue_capacity & (queue_capacity - 1);
-    NL_ALLOC_N(checked_capacity, gc_packet, temp_ring_buf, __FILE__, __LINE__)
+gc gc_new(uint32_t queue_capacity, value* vm_stack_p, int32_t stack_size) {
+    NL_ALLOC_N(queue_capacity, gc_packet, temp_ring_buf, __FILE__, __LINE__)
 
     return (gc) {
         .packet_ring = temp_ring_buf,
@@ -150,7 +188,7 @@ gc gc_new(int32_t queue_capacity, value* vm_stack_p, int32_t stack_size) {
         .stack_scan_tp = vm_stack_p,
         .ring_head = 0,
         .ring_tail = 0,
-        .ring_cap = checked_capacity
+        .ring_cap = queue_capacity
     };
 }
 
@@ -161,7 +199,7 @@ void gc_del(gc* g) {
     }
 }
 
-void gc_scan_stack(gc* g, ent_pool* objects, ent_pool* strings, ent_pool* closures, const value* stack_top) {
+void gc_scan_roots(gc* g, ent_pool* objects, ent_pool* strings, ent_pool* closures, const value* stack_top) {
     const value* stack_it = g->stack_bp;
 
     for (; stack_it < stack_top; stack_it++) {
@@ -170,43 +208,27 @@ void gc_scan_stack(gc* g, ent_pool* objects, ent_pool* strings, ent_pool* closur
                 .id = stack_it->n,
                 .d = nl_gc_dom_objects,
                 .a = nl_gc_act_mark,
-                .metadata = (objects->metadata[stack_it->n] |= nl_reach_bitmask)
+                .metadata = objects->metadata[stack_it->n]
             });
         }
     }
+
+    const int32_t* const dirty_ids = objects->dirty_old_ids.data;
+    const auto dirty_ids_n = objects->dirty_old_ids.n;
+
+    // ! Visit old objects WITH young children for just their children only. This ensures all young objects are reached per minor sweep.
+    for (uint32_t dirty_id_pos = 0; dirty_id_pos < dirty_ids_n; dirty_id_pos++) {
+        const auto target_dirty_id = dirty_ids[dirty_id_pos];
+
+        objects->metadata[target_dirty_id] &= (uint8_t) ~nl_dirty_bitmask;
+        gc_queuer_table[nl_gc_dom_objects](g, objects, target_dirty_id);
+    }
 }
 
-[[nodiscard]]
-bool gc_collect_young(gc* g, ent_pool* objects, ent_pool* strings, ent_pool* closures, const value* stack_top) {
-    // ? 1. Mark reachable objects from stack roots...
-    while (!gc_queue_is_empty(g)) {
-        const gc_packet next_packet = gc_pop_packet(g);
+static void partition_dead_ids(dynbuf* target_pool_special_ids) {
+    int32_t* const special_ids_list = target_pool_special_ids->data;
+    const auto special_ids_count = target_pool_special_ids->n;
 
-        gc_mark(g, objects, strings, closures, next_packet);
-    }    
-
-    // ? 2. Only do a minor sweep by reaping objects in the nursery (young IDs list).
-    int32_t* const next_young_ids = objects->young_ids.data;
-    const auto young_object_id_count = objects->young_ids.n;
-
-    for (uint32_t young_object_id_pos = 0; young_object_id_pos < young_object_id_count; young_object_id_pos++) {
-        const auto next_young_target_id = next_young_ids[young_object_id_pos];
-
-        if (next_young_target_id != -1) {
-            if ((objects->metadata[next_young_target_id] & nl_reach_bitmask) == 0) {
-                ent_pool_erase_unchecked(objects, next_young_target_id);
-                next_young_ids[young_object_id_pos] = -1;
-            } else if ((objects->metadata[next_young_target_id] & nl_age_bitmask) >= nl_gc_coming_of_age_v) {
-                // ! IMPORTANT: lift GC managed object to older generation upon a certain age.
-                next_young_ids[young_object_id_pos] = -1;
-            } else {
-                // ! IMPORTANT: track aging of GC managed object.
-                objects->metadata[next_young_target_id]++; 
-            }
-        }
-    }
-
-    // ? 3. Partition out reaped IDs (`-1`) in young object list to the end for reuse, allowing the dynamic young IDs list to truncate its length and later reuse slots towards its end.
     /**
      ALGORITHM:
 
@@ -226,20 +248,21 @@ bool gc_collect_young(gc* g, ent_pool* objects, ent_pool* strings, ent_pool* clo
             L++
      4. Finally, truncate the young ID list's length to L.
      */
+
     // Steps 1 and 2
     uint32_t low_id_pos = 0;
-    uint32_t high_id_pos = (young_object_id_count > 0) ? young_object_id_count - 1 : 0;
+    uint32_t high_id_pos = (special_ids_count > 0) ? special_ids_count - 1 : 0;
 
     // Step 3
     while (low_id_pos < high_id_pos) {
-        if (next_young_ids[low_id_pos] == -1) {
-            if (next_young_ids[high_id_pos] == -1) {
+        if (special_ids_list[low_id_pos] == -1) {
+            if (special_ids_list[high_id_pos] == -1) {
                 high_id_pos--;
             } else {
-                const int32_t temp_young_id = next_young_ids[low_id_pos];
+                const int32_t temp_young_id = special_ids_list[low_id_pos];
 
-                next_young_ids[low_id_pos] = next_young_ids[high_id_pos];
-                next_young_ids[high_id_pos] = temp_young_id;
+                special_ids_list[low_id_pos] = special_ids_list[high_id_pos];
+                special_ids_list[high_id_pos] = temp_young_id;
 
                 low_id_pos++;
                 high_id_pos--;
@@ -249,15 +272,92 @@ bool gc_collect_young(gc* g, ent_pool* objects, ent_pool* strings, ent_pool* clo
         }
     }
 
-    // Step 4
-    objects->young_ids.n = low_id_pos;
+    target_pool_special_ids->n = low_id_pos;
+}
 
-    // && !ent_pool_gc_ripe(strings) && !ent_pool_gc_ripe(closures);
-    return !ent_pool_gc_ripe(objects);
+[[nodiscard]]
+bool gc_collect_young(gc* g, ent_pool* objects, ent_pool* strings, ent_pool* closures, const value* stack_top) {
+    // ? 1. Mark reachable objects from stack roots...
+    gc_clear_bfs_queue(g);
+    gc_scan_roots(g, objects, strings, closures, stack_top);
+
+    while (!gc_queue_is_empty(g)) {
+        const gc_packet next_packet = gc_pop_packet(g);
+
+        gc_mark(g, objects, strings, closures, next_packet);
+    }
+
+    // ? 2. Only do a minor sweep by reaping objects in the nursery (young IDs list).
+    int32_t* const next_young_ids = objects->young_ids.data;
+    const auto young_object_id_count = objects->young_ids.n;
+
+    for (uint32_t young_object_id_pos = 0; young_object_id_pos < young_object_id_count; young_object_id_pos++) {
+        const auto next_young_target_id = next_young_ids[young_object_id_pos];
+
+        if (next_young_target_id != -1) {
+            if ((objects->metadata[next_young_target_id] & nl_reach_bitmask) == 0) {
+                ent_pool_erase(objects, next_young_target_id);
+                next_young_ids[young_object_id_pos] = -1;
+            } else {
+                // ! IMPORTANT: track aging of GC managed object.
+                objects->metadata[next_young_target_id]++;
+                objects->metadata[next_young_target_id] &= (uint8_t) ~nl_reach_bitmask;
+
+                if ((objects->metadata[next_young_target_id] & nl_age_bitmask) >= nl_gc_coming_of_age_v) {
+                    // ! IMPORTANT: promote GC managed object to older generation upon reaching a ripe-old age. Also, mark the newly promoted object as dirty for future passes.
+                    next_young_ids[young_object_id_pos] = -1;
+                    dynbuf_push(&objects->dirty_old_ids, &next_young_target_id);
+
+                    objects->metadata[next_young_target_id] |= nl_dirty_bitmask;
+                }
+            }
+        }
+    }
+
+    // ? 3. Partition out reaped IDs (`-1`) in young object and dirty old list to the end for reuse, allowing the lists to truncate length and reuse back slots.
+    partition_dead_ids(&objects->young_ids);
+
+    return !ent_pool_gc_ripe(objects); // && !ent_pool_gc_ripe(strings) && !ent_pool_gc_ripe(closures);
 }
 
 void gc_collect_old(gc* g, ent_pool* objects, ent_pool* strings, ent_pool* closures, const value* stack_top) {
-    ; // todo: implement
+    gc_clear_bfs_queue(g);
+    gc_scan_roots(g, objects, strings, closures, stack_top);
+
+    while (!gc_queue_is_empty(g)) {
+        const gc_packet next_packet = gc_pop_packet(g);
+
+        gc_mark_full(g, objects, strings, closures, next_packet);
+    }
+
+    // ? 2. Only do a minor sweep by reaping objects in the nursery (young IDs list).
+    int32_t* const next_young_ids = objects->young_ids.data;
+    const auto object_id_total = objects->next_id;
+
+    for (uint32_t next_object_id = objects->tenure_id + 1; next_object_id < object_id_total; next_object_id++) {
+        if ((objects->metadata[next_object_id] & nl_reach_bitmask) == 0) {
+            ent_pool_erase_unchecked(objects, next_object_id);
+            next_young_ids[next_object_id] = -1;
+        } else {
+            // ! IMPORTANT: Still track aging of GC managed object.
+            objects->metadata[next_object_id]++;
+            objects->metadata[next_object_id] &= (uint8_t) ~nl_reach_bitmask;
+
+            if ((objects->metadata[next_object_id] & nl_age_bitmask) >= nl_gc_coming_of_age_v) {
+                // ! IMPORTANT: Still promote GC managed object to older generation upon reaching a ripe-old age. Also, mark the newly promoted object as dirty for future passes.
+                next_young_ids[next_object_id] = -1;
+                dynbuf_push(&objects->dirty_old_ids, &next_object_id);
+
+                objects->metadata[next_object_id] |= nl_dirty_bitmask;
+            }
+        }
+    }
+
+    // ? 3. Partition out reaped IDs (`-1`) in young object and dirty old list to the end for reuse, allowing the lists to truncate length and reuse back slots.
+    partition_dead_ids(&objects->young_ids);
+
+    // ! 4. Lazy clear dirty old object IDs to ensure a clean slate for the next GC cycle.
+    objects->dirty_old_ids.n = 0;
 }
 
 void gc_collect(gc* g, ent_pool* objects, ent_pool* strings, ent_pool* closures, const value* stack_top) {
@@ -265,16 +365,11 @@ void gc_collect(gc* g, ent_pool* objects, ent_pool* strings, ent_pool* closures,
         return;
     }
 
-    gc_scan_stack(g, objects, strings, closures, stack_top);
-
     if (!gc_collect_young(g, objects, strings, closures, stack_top)) {
         gc_collect_old(g, objects, strings, closures, stack_top);
     }
-
-    ent_pool_reset_marks(objects);
-    gc_reset(g);
 }
 
-void gc_reset(gc* g) {
+void gc_clear_bfs_queue(gc* g) {
     g->ring_head = g->ring_tail;
 }

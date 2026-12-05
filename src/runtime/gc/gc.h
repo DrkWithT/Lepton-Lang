@@ -35,17 +35,17 @@ typedef struct nl_gc_state_t {
     gc_packet* packet_ring;  // ring buffer queueing GC work items (see `gc_packet`)
     value* stack_bp;
     value* stack_scan_tp;
-    int32_t ring_head;
-    int32_t ring_tail;
-    int32_t ring_cap;
+    uint32_t ring_head;
+    uint32_t ring_tail;
+    uint32_t ring_cap;
 } gc;
 
 // ! API NOTE: queue_capacity MUST be a power of 2.
 [[nodiscard]]
-gc gc_new(int32_t queue_capacity, value* vm_stack_p, int32_t stack_size);
+gc gc_new(uint32_t queue_capacity, value* vm_stack_p, int32_t stack_size);
 
 void gc_del(gc* g);
 
 void gc_collect(gc* g, ent_pool* objects, ent_pool* strings, ent_pool* closures, const value* stack_top);
 
-void gc_reset(gc* g);
+void gc_clear_bfs_queue(gc* g);

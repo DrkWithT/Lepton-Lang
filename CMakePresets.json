@@ -17,7 +17,8 @@
                 "CMAKE_RUNTIME_OUTPUT_DIRECTORY": "${sourceDir}/build",
                 "NEU_INCLUDES": "${sourceDir}/src",
                 "NEU_SRCS": "${sourceDir}/src",
-                "NEU_SANITIZER_OPTS": "ON"
+                "NEU_SANITIZER_OPTS": "ON",
+                "NEU_ENABLE_ASSERTS": "ON"
             }
         },
         {

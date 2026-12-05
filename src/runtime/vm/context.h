@@ -21,6 +21,7 @@ typedef struct nl_context_frame_t {
     const value* caller_kp;
     ic* caller_icaches;
     value* caller_stack_base;
+    uint32_t caller_stack_top;
     int32_t closure_id; // todo: replace with `value closure;`
     uint16_t cid;
     uint8_t argc;
@@ -49,6 +50,7 @@ typedef struct nl_context_t {
     ic* icp;            // points to chunk ICs
     value* stack_bp;
     nl_native_t* natives;   // points to buffer of native function pointers
+    uint32_t curr_stack_tp;   // tracked stack top via callee register window
     uint32_t stack_sz;
     uint16_t gv_len;    // global value count (determined at bytecode compilation)
     uint16_t gv_cap;    // global value capacity (determined at bytecode compilation)

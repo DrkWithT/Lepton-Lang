@@ -56,12 +56,14 @@ ent_pool ent_pool_new(size_t object_size, int32_t capacity, nl_deleter_t df) {
 
     auto temp_free_ids = dynbuf_new(sizeof(int32_t), capacity, nullptr);
     auto temp_young_ids = dynbuf_new(sizeof(int32_t), capacity, nullptr);
+    auto temp_dirty_old_ids = dynbuf_new(sizeof(int32_t), capacity, nullptr);
     NL_ALLOC_N(capacity, uint8_t, temp_metadata, __FILE__, __LINE__)
 
     return (ent_pool) {
         .mem = temp_mem,
         .free_ids = temp_free_ids,
         .young_ids = temp_young_ids,
+        .dirty_old_ids = temp_dirty_old_ids,
         .deleter = df,
         .metadata = temp_metadata,
         .obj_size = object_size,
@@ -86,6 +88,7 @@ void ent_pool_del(ent_pool* self) {
 
     dynbuf_del(&self->free_ids);
     dynbuf_del(&self->young_ids);
+    dynbuf_del(&self->dirty_old_ids);
     
     if (self->metadata != nullptr) {
         free(self->metadata);
@@ -99,6 +102,7 @@ entity_handle_mut ent_pool_add(ent_pool* self, const void* object_p) {
     auto dest_cell = ((uint8_t*) self->mem) + (dest_id * self->obj_size);
 
     memcpy(dest_cell, object_p, self->obj_size);
+    dynbuf_push(&self->young_ids, &dest_id);
     self->metadata[dest_id] = nl_defaults_bitmask;
     self->cost += self->obj_size;
 

@@ -7,7 +7,7 @@
 typedef enum nl_pool_gc_masks_t : uint8_t {
     nl_defaults_bitmask = 0b00000000,
     nl_reach_bitmask = 0b10000000,
-    nl_immortal_bitmask = 0b01000000,
+    nl_dirty_bitmask = 0b01000000,
     nl_age_bitmask = 0b00111111,
 } gc_masks;
 
@@ -41,11 +41,11 @@ typedef struct nl_entity_handle_t {
  */
 typedef struct nl_entity_pool_t {
     /// Mem: | ... object-0-bits ... | ... object-1-bits ... | ... object-2-bits ... | ... |
-    // dynbuf mem;         // stores memory with object bits in-place
     dynbuf free_ids;    // stores int32_t values in-place
     dynbuf young_ids;   // tracks recent, very collectible objects
+    dynbuf dirty_old_ids;   // tracks old objects that can have young children
     nl_deleter_t deleter;
-    void* mem;
+    void* mem;          // stores memory with object bits in-place
     uint8_t* metadata;  // GC metadata for all object IDs
     size_t obj_size;    // size in bytes of type
     size_t cost;        // current "score" of pooled memory usage
@@ -129,9 +129,3 @@ entity_handle_mut ent_pool_add(ent_pool* self, const void* object_p);
 void ent_pool_erase(ent_pool* self, int32_t cell_id);
 
 void ent_pool_erase_unchecked(ent_pool* self, int32_t cell_id);
-
-NL_CXX_INLINE void ent_pool_reset_marks(ent_pool* self) {
-    for (int32_t metadata_pos = 0; metadata_pos < self->max_id; metadata_pos++) {
-        self->metadata[metadata_pos] &= (uint8_t) 0b01111111;
-    }
-}

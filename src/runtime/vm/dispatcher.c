@@ -844,6 +844,7 @@ void op_ret(context* c) {
     c->kp = callee_frame->caller_kp;
     c->icp = callee_frame->caller_icaches;
     c->stack_bp = callee_frame->caller_stack_base;
+    c->curr_stack_tp = callee_frame->caller_stack_top;
 
     dynbuf_pop(&c->frames);
 

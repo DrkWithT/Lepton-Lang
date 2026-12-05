@@ -178,6 +178,7 @@ context context_new(program pg, size_t shape_capacity) {
             .caller_kp = nullptr,
             .caller_icaches = nullptr,
             .caller_stack_base = vm_stack_buf,
+            .caller_stack_top = vm_initial_chunk->regs_n,
             .closure_id = -1,
             .cid = pg.entry_cid,
             .argc = 0
@@ -191,7 +192,7 @@ context context_new(program pg, size_t shape_capacity) {
         .pool_o = pg.pool_o,
         .pool_c = pg.pool_c,
         .shapes = shapes,
-        .collector = gc_new(0x10000, vm_stack_buf, nl_default_stack_size),
+        .collector = gc_new(pg.pool_o.max_id, vm_stack_buf, nl_default_stack_size),
         .chunks = pg.chunks,
         .frames = frame_stack,
         .stack = vm_stack_buf,
@@ -202,6 +203,7 @@ context context_new(program pg, size_t shape_capacity) {
         .icp = vm_initial_icp,
         .stack_bp = vm_stack_buf,
         .natives = pg.natives,
+        .curr_stack_tp = vm_initial_chunk->regs_n,
         .stack_sz = nl_default_stack_size,
         .gv_cap = pg.gv_cap,
         .gv_len = pg.gv_len,
@@ -303,24 +305,26 @@ bool context_invoke_with(context* c, value callee, uint16_t result_reg, uint8_t 
         return false;
     }
 
+    chunk* target_chunk = dynbuf_get_mut_unchecked(&c->chunks, target_closure->cid);
+
     dynbuf_push(&c->frames, &(context_frame) {
         .caller_base_ip = c->base_ip,
         .caller_ip = c->ip + 1,
         .caller_kp = c->kp,
         .caller_icaches = c->icp,
         .caller_stack_base = c->stack_bp,
+        .caller_stack_top = c->curr_stack_tp,
         .closure_id = callee.n,
         .cid = target_closure->cid,
         .argc = argc
     });
-
-    chunk* target_chunk = dynbuf_get_mut_unchecked(&c->chunks, target_closure->cid);
 
     c->base_ip = target_chunk->bc;
     c->ip = target_chunk->bc;
     c->kp = target_chunk->kd;
     c->icp = target_chunk->icv;
     c->stack_bp = c->stack_bp + result_reg;
+    c->curr_stack_tp = (c->stack_bp - c->stack) + result_reg + target_chunk->regs_n;
 
     return true;
 }
@@ -328,7 +332,7 @@ bool context_invoke_with(context* c, value callee, uint16_t result_reg, uint8_t 
 [[nodiscard]]
 entity_handle_mut context_create_with_trait(context* c, value trait_v, uint16_t initial_named_props_n) {
     // ! IMPORTANT: Attempt GC collection just before creating a new object. There is a check for a GC threshold to avoid unneeded GC cycles.
-    gc_collect(&c->collector, &c->pool_o, &c->pool_s, &c->pool_c, c->stack_bp);
+    gc_collect(&c->collector, &c->pool_o, &c->pool_s, &c->pool_c, c->stack + c->curr_stack_tp);
 
     int32_t trait_object_id = -1;
 
