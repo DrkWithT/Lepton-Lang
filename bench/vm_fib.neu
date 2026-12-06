@@ -1,0 +1,260 @@
+`stack VM fib 20 test`
+
+`VM opcodes`
+def NOP = 0;
+def PUSH_K = 1;
+def PUSH_L = 2;
+def ADD = 3;
+def SUB = 4;
+def EQ = 5;
+def LT = 6;
+def GT = 7;
+def JUMP_FALSE = 8;
+def JUMP_TRUE = 9;
+def JUMP = 10;
+def CALL = 11;
+def RETURN = 12;
+
+def VmTrait = new nil {
+    nop: fun () -> {
+        self.pc = self.pc + 1;
+    },
+    pushK: fun (kId) -> {
+        self.sp = self.sp + 1;
+        self.stack[self.sp] = self.kp[kId];
+        self.pc = self.pc + 1;
+    },
+    pushL: fun (locId) -> {
+        self.sp = self.sp + 1;
+        self.stack[self.sp] = self.stack[self.bp + locId];
+        self.pc = self.pc + 1;
+    },
+    add: fun () -> {
+        self.sp = self.sp - 1;
+
+        def lhs = self.stack[self.sp];
+        def rhs = self.stack[self.sp + 1];
+
+        self.stack[self.sp] = lhs + rhs;
+
+        self.pc = self.pc + 1;
+    },
+    sub: fun () -> {
+        self.sp = self.sp - 1;
+
+        def lhs = self.stack[self.sp];
+        def rhs = self.stack[self.sp + 1];
+
+        self.stack[self.sp] = lhs - rhs;
+
+        self.pc = self.pc + 1;
+    },
+    eq: fun () -> {
+        self.sp = self.sp - 1;
+
+        def lhs = self.stack[self.sp];
+        def rhs = self.stack[self.sp + 1];
+
+        self.stack[self.sp] = lhs == rhs;
+
+        self.pc = self.pc + 1;
+    },
+    lt: fun () -> {
+        self.sp = self.sp - 1;
+
+        def lhs = self.stack[self.sp];
+        def rhs = self.stack[self.sp + 1];
+
+        self.stack[self.sp] = lhs < rhs;
+
+        self.pc = self.pc + 1;
+    },
+    gt: fun () -> {
+        self.sp = self.sp - 1;
+
+        def lhs = self.stack[self.sp];
+        def rhs = self.stack[self.sp + 1];
+
+        self.stack[self.sp] = lhs > rhs;
+
+        self.pc = self.pc + 1;
+    },
+    jumpElse: fun (bcOffset) -> {
+        def tested = self.stack[self.sp];
+
+        self.sp = self.sp - 1;
+
+        self.pc = cond {
+            tested == false: bcOffset,
+            else: self.pc + 1
+        };
+    },
+    jumpIf: fun (bcOffset) -> {
+        def tested = self.stack[self.sp];
+
+        self.sp = self.sp - 1;
+
+        self.pc = cond {
+            tested == true: bcOffset,
+            else: self.pc + 1
+        };
+    },
+    jump: fun (bcOffset) -> {
+        self.pc = bcOffset;
+    },
+    call: fun (chunkId, argc) -> {
+        def calleeChunk = self.pg.chunks[chunkId];
+        def tempCalleeBp = self.sp - argc + 1;
+
+        self.frames = new nil {
+            prev: self.frames,
+            calleeId: chunkId,
+            callerBp: self.bp,
+            callerRetPc: self.pc + 1,
+            calleeBp: tempCalleeBp
+        };
+
+        self.code = calleeChunk.code;
+        self.bp = tempCalleeBp;
+        self.pc = 0;
+        self.kp = calleeChunk.konsts;
+    },
+    return: fun () -> {
+        def expiringFrame = self.frames;
+
+        self.stack[self.bp] = self.stack[self.sp];
+        self.sp = self.bp;
+        self.bp = expiringFrame.callerBp;
+        self.pc = expiringFrame.callerRetPc;
+
+        cond {
+            expiringFrame.prev != nil: {
+                def callerChunk = self.pg.chunks[expiringFrame.prev.calleeId];
+
+                self.code = callerChunk.code;
+                self.kp = callerChunk.konsts;
+            },
+            else: {}
+        }
+
+        self.frames = self.frames.prev;
+        self.running = self.frames != nil;
+    },
+    run: fun () -> {
+        def inst = nil;
+
+        loop (nil; self.running; nil) {
+            inst = self.code[self.pc];
+
+            cond {
+                inst.op == NOP: {
+                    self.nop();
+                },
+                inst.op == PUSH_K: {
+                    self.pushK(inst.a1);
+                },
+                inst.op == PUSH_L: {
+                    self.pushL(inst.a1);
+                },
+                inst.op == ADD: {
+                    self.add();
+                },
+                inst.op == SUB: {
+                    self.sub();
+                },
+                inst.op == EQ: {
+                    self.eq();
+                },
+                inst.op == LT: {
+                    self.lt();
+                },
+                inst.op == GT: {
+                    self.gt();
+                },
+                inst.op == JUMP_FALSE: {
+                    self.jumpElse(inst.a1);
+                },
+                inst.op == JUMP_TRUE: {
+                    self.jumpIf(inst.a1);
+                },
+                inst.op == JUMP: {
+                    self.jump(inst.a1);
+                },
+                inst.op == CALL: {
+                    self.call(inst.a1, inst.a2);
+                },
+                inst.op == RETURN: {
+                    self.return();
+                }
+            }
+        }
+
+        self.stack[0];
+    }
+};
+
+def makeVM = fun (program) -> {
+    def programEntryChunkId = program.entryId;
+    def mainChunk = program.chunks[programEntryChunkId];
+    def tempStack = [nil];
+    tempStack[1024] = nil;
+
+    ret new VmTrait {
+        frames: new nil {
+            prev: nil,
+            calleeId: 1,
+            callerBp: 0,
+            callerRetPc: 2,
+            calleeBp: 0
+        },
+        running: true,
+        bp: 0,
+        sp: -1,
+        pc: 0,
+        stack: tempStack,
+        code: mainChunk.code,
+        kp: mainChunk.konsts,
+        pg: program
+    };
+};
+
+def fibProgram = new nil {
+    chunks: [
+        new nil {
+            code: [
+                new nil { op: PUSH_L, a1: 0, a2: 0},
+                new nil { op: PUSH_K, a1: 1, a2: 0},
+                new nil { op: LT, a1: 0, a2: 0},
+                new nil { op: JUMP_FALSE, a1: 6, a2: 0},
+                new nil { op: PUSH_L, a1: 0, a2: 0},
+                new nil { op: RETURN, a1: 0, a2: 0},
+                new nil { op: PUSH_L, a1: 0, a2: 0},
+                new nil { op: PUSH_K, a1: 0, a2: 0},
+                new nil { op: SUB, a1: 0, a2: 0},
+                new nil { op: CALL, a1: 0, a2: 1},
+                new nil { op: PUSH_L, a1: 0, a2: 0},
+                new nil { op: PUSH_K, a1: 1, a2: 0},
+                new nil { op: SUB, a1: 0, a2: 0},
+                new nil { op: CALL, a1: 0, a2: 1},
+                new nil { op: ADD, a1: 0, a2: 0},
+                new nil { op: RETURN, a1: 0, a2: 0}
+            ],
+            konsts: [1, 2]
+        },
+        new nil {
+            code: [
+                new nil { op: PUSH_K, a1: 0, a2: 0},
+                new nil { op: CALL, a1: 0, a2: 1},
+                new nil { op: RETURN, a1: 0, a2: 0}
+            ],
+            konsts: [10]
+        }
+    ],
+    entryId: 1
+};
+
+def vm = makeVM(fibProgram);
+
+def ans = vm.run();
+
+printf("answer: ?\n", ans);

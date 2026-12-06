@@ -14,7 +14,7 @@ My experiment of a more expression-oriented, terse, and dynamic scripting langua
 
 ### To Do's
  1. Quality of Life:
-    - Add GC support for closures & marking old objects' young children! **TODO 2**
+    - Add GC support for closures! **TODO 2**
     - Add default arguments for user-defined functions. **TODO 5**
     - Add string indexing.
     - Add `dbg` expression.
