@@ -580,11 +580,26 @@ bool context_set_computed_index(context* c, value object_v, value key_v, value v
         : nullptr;
     const auto index = context_convert_to_i32(c, key_v);
 
-    if (!target_object || index < 0 || index >= target_object->item_n) {
+    if (!target_object || index < 0) {
         return false;
     }
 
+    const auto target_object_items_n = target_object->item_n;
+    const auto target_object_items_new_cap = index + 1;
+
+    if (index >= target_object_items_n) {
+        auto temp_items_buf = realloc(target_object->ivals, sizeof(value) * target_object_items_new_cap);
+
+        if (!temp_items_buf) {
+            NL_PANIC("Failed to grow array for requested reserve to position N.", __FILE__, __LINE__)
+        }
+
+        target_object->ivals = temp_items_buf;
+        target_object->item_cap = target_object_items_new_cap;
+    }
+
     target_object->ivals[index] = v;
+    target_object->item_n = target_object_items_new_cap;
 
     return true;
 }
@@ -621,7 +636,7 @@ int32_t context_convert_to_i32(const context* c, value v) {
         case nl_vtag_bool: return v.b & 0x1;
         case nl_vtag_int: return v.n;
         case nl_vtag_num: return (int32_t) floorf(v.f);
-        default: return 0; // ! case should not be used
+        default: return 0;
     }
 }
 

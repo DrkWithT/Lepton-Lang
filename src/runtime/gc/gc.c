@@ -135,12 +135,13 @@ void gc_mark_full(gc* g, ent_pool* objects, ent_pool* strings, ent_pool* closure
 
     if (!target_domain_pool) {
         return;
-    } else if (entity_id <= target_domain_pool->tenure_id || (target_domain_pool->metadata[entity_id] & nl_reach_bitmask) != 0) {
+    } else if (entity_id <= target_domain_pool->tenure_id) {
         return;
     }
 
-    gc_queuer_table[entity_domain](g, target_domain_pool, entity_id);
     target_domain_pool->metadata[entity_id] |= nl_reach_bitmask;
+
+    gc_queuer_table[entity_domain](g, target_domain_pool, entity_id);
 }
 
 void gc_queue_none([[maybe_unused]] gc* g, [[maybe_unused]] ent_pool* pool, [[maybe_unused]] int32_t id) {}
