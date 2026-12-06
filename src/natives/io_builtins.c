@@ -20,7 +20,7 @@ bool nl_native_printf(context* c, uint8_t argc) {
     args_it++;
     argc--;
 
-    for (size_t str_pos = 0; str_pos < fmt_string_len; str_pos++) {
+    for (size_t str_pos = 0; str_pos < fmt_string_len; ) {
         char c1 = fmt_string->data[str_pos], c2 = fmt_string->data[str_pos];
 
         if (c1 == '\\' && c2 == '?') {
@@ -28,6 +28,7 @@ bool nl_native_printf(context* c, uint8_t argc) {
             str_pos += 2;
         } else if (c1 != '?') {
             fputc(c1, stdout);
+            str_pos++;
         } else if (argc > 0) {
             // ? display the next argument on '?' symbol if there's a pending count of them...
             switch (args_it->tag) {
@@ -60,6 +61,7 @@ bool nl_native_printf(context* c, uint8_t argc) {
 
             args_it++;
             argc--;
+            str_pos++;
         }
     }
 

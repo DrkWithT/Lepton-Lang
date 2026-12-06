@@ -411,18 +411,17 @@ uint16_t bcc_record_prop_key_imm(bcc_state* bcc, str prop_key) {
 }
 
 [[nodiscard]]
-const syminfo* bcc_record_string_k(bcc_state* bcc, str s) {
-    const auto pre_found_info = bcc_lookup_symbol(bcc, (str) {.s = s.s - 1, .n = s.n + 2}, nl_bcc_sym_k, 'L'); // ! include quotes of string lexeme to distinguish string literals from naked words
+const syminfo* bcc_record_string_k(bcc_state* bcc, string s) {
+    const auto pre_found_info = bcc_lookup_symbol(bcc, (str) {.s = s.data, .n = s.n + 1}, nl_bcc_sym_k, 'L'); // ! include quotes of string lexeme to distinguish string literals from naked words
     if (pre_found_info) {
         return pre_found_info;
     }
 
     // ? All string literals are global, so use the bottom-most, global scope context to track each.
-    auto s_owned = string_from_str(&s);
-    auto interned_sd = ent_pool_add(&bcc->pool_s, &s_owned);
+    auto interned_sd = ent_pool_add(&bcc->pool_s, &s);
 
     return bcc_push_symbol_to(bcc, (syminfo) {
-        .name = (str) {.s = s.s - 1, .n = s.n + 2}, // ! include quotes of string lexeme to distinguish string literals from naked words
+        .name = (str) {.s = s.data, .n = s.n + 1}, // ! include quotes of string lexeme to distinguish string literals from naked words
         .n = bcc_push_konst(bcc, (value) {
             .n = interned_sd.id,
             .tag = nl_vtag_str
@@ -730,7 +729,7 @@ bcc_result bcc_emit_literal(bcc_state* bcc, const ast_node* node, uint16_t flags
             };
         }
         case nl_tk_lt_plain_str: {
-            const auto plain_str_lit_info = bcc_record_string_k(bcc, temp_lexeme);
+            const auto plain_str_lit_info = bcc_record_string_k(bcc, string_from_str(&temp_lexeme));
 
             bcc_emit_inst(bcc, nl_op_mov_rk, bcc->top_reg, plain_str_lit_info->n, 0);
             bcc_update_curr_rc(bcc, bcc->top_reg + 1);
@@ -744,9 +743,7 @@ bcc_result bcc_emit_literal(bcc_state* bcc, const ast_node* node, uint16_t flags
             };
         }
         case nl_tk_lt_esc_str: {
-            auto temp_string = str_clone_unescape(&temp_lexeme);
-            const auto esc_str_lit_info = bcc_record_string_k(bcc, str_from_string(&temp_string));
-            string_del(&temp_string);
+            const auto esc_str_lit_info = bcc_record_string_k(bcc, str_clone_unescape(&temp_lexeme));
 
             bcc_emit_inst(bcc, nl_op_mov_rk, bcc->top_reg, esc_str_lit_info->n, 0);
             bcc_update_curr_rc(bcc, bcc->top_reg + 1);
@@ -1042,7 +1039,7 @@ bcc_result bcc_emit_expr_access(bcc_state* bcc, const ast_node* node, uint16_t f
         recent_access = &prop_accesses[access_pos];
 
         if (access_pos == access_count - 1) {
-            if (must_handle_lhs_self) {
+            if (must_handle_lhs_self && recent_access->is_named) {
                 break;
             } else if (must_handle_access_call) {
                 // ! IMPORTANT: dupe down most recently accessed object before final access on property calls to ensure placement of a `self` value.
@@ -1064,8 +1061,13 @@ bcc_result bcc_emit_expr_access(bcc_state* bcc, const ast_node* node, uint16_t f
 
             const auto comp_index_reg = bcc_normalize_to_local_reg(bcc, comp_index_result);
 
-            bcc_emit_inst(bcc, nl_op_get_item, temp_access_base_reg, accessed_object_reg, comp_index_reg);
-            bcc->top_reg = temp_access_base_reg + 1;
+            // ! If we have a final case like arr[index] = RHS, don't do this.
+            if (!must_handle_lhs_self) {
+                bcc_emit_inst(bcc, nl_op_get_item, temp_access_base_reg, accessed_object_reg, comp_index_reg);
+                bcc->top_reg = temp_access_base_reg + 1;
+            } else {
+                bcc->top_reg = comp_index_reg + 1;
+            }
         }
     }
 

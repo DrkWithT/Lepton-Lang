@@ -252,7 +252,7 @@ upvalue context_mk_upvalue_from(context* c, uint16_t uv_cid, uint16_t uv_reg_slo
     }
 
     return (upvalue) {
-        .ref = frame_it->caller_stack_base + 2 + uv_reg_slot,
+        .ref = frame_it->caller_stack_base + uv_reg_slot,
         .v = { .b = 0, .tag = nl_vtag_nil },
         .cid = frame_it->cid,
         .id = uv_reg_slot,
@@ -272,7 +272,7 @@ value context_try_closurify(context* c, uint16_t chunk_id) {
         const uint16_t upvalue_cid = upvalue_metadata[upval_slot] & 0x0000ffff;
         const uint16_t upvalue_slot = (upvalue_metadata[upval_slot] & 0xffff0000) >> 16;
 
-        upval_buf[upval_slot] = context_mk_upvalue_from(c, upvalue_cid, upval_slot);
+        upval_buf[upval_slot] = context_mk_upvalue_from(c, upvalue_cid, upvalue_slot);
     }
 
     closure temp_closure = {
@@ -596,10 +596,10 @@ bool context_set_computed_index(context* c, value object_v, value key_v, value v
 
         target_object->ivals = temp_items_buf;
         target_object->item_cap = target_object_items_new_cap;
+        target_object->item_n = target_object_items_new_cap;
     }
 
     target_object->ivals[index] = v;
-    target_object->item_n = target_object_items_new_cap;
 
     return true;
 }

@@ -246,7 +246,11 @@ string str_clone_unescape(const str* s) {
         write_pos++;
     }
 
-    return string_new(temp_buf, write_pos);
+    return (string) {
+        .data = temp_buf,
+        .n = write_pos,
+        .cap = s_length
+    };
 }
 
 
