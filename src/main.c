@@ -1,6 +1,6 @@
 #include "driver/driver.h"
 #include "runtime/vm/context.h"
-#include "natives/io_builtins.h"
+#include "natives/std_misc.h"
 
 
 
@@ -27,11 +27,11 @@ const lex_item lepton_lexical_specials[] = {
     (lex_item) { .s = {.s = "/", .n = 1}, .tag = nl_tk_op_div },
     (lex_item) { .s = {.s = "+", .n = 1}, .tag = nl_tk_op_add },
     (lex_item) { .s = {.s = "-", .n = 1}, .tag = nl_tk_op_sub },
-    (lex_item) {. s = {.s = "&", .n = 1}, .tag = nl_tk_op_bitand },
-    (lex_item) {. s = {.s = "^", .n = 1}, .tag = nl_tk_op_bitxor },
-    (lex_item) {. s = {.s = "|", .n = 1}, .tag = nl_tk_op_bitor },
-    (lex_item) {. s = {.s = "<<", .n = 2}, .tag = nl_tk_op_bitshl },
-    (lex_item) {. s = {.s = ">>", .n = 2}, .tag = nl_tk_op_bitshr },
+    (lex_item) { .s = {.s = "&", .n = 1}, .tag = nl_tk_op_bitand },
+    (lex_item) { .s = {.s = "^", .n = 1}, .tag = nl_tk_op_bitxor },
+    (lex_item) { .s = {.s = "|", .n = 1}, .tag = nl_tk_op_bitor },
+    (lex_item) { .s = {.s = "<<", .n = 2}, .tag = nl_tk_op_bitshl },
+    (lex_item) { .s = {.s = ">>", .n = 2}, .tag = nl_tk_op_bitshr },
     (lex_item) { .s = {.s = "==", .n = 2}, .tag = nl_tk_op_equals },
     (lex_item) { .s = {.s = "!=", .n = 2}, .tag = nl_tk_op_bang_equals },
     (lex_item) { .s = {.s = "<", .n = 1}, .tag = nl_tk_op_lt },
@@ -49,30 +49,6 @@ const lex_item lepton_lexical_specials[] = {
     (lex_item) { .s = {.s = nullptr, .n = 0}, .tag = nl_tk_unknown }
 };
 
-bool neu_native_assert(context* c, uint8_t arg_count) {
-    const auto tested_value = c->stack_bp[2];
-    const auto failure_msg = c->stack_bp[3];
-
-    if (tested_value.tag != nl_vtag_bool || tested_value.b != 0x01) {
-        const auto msg_string_handle = ent_pool_get(&c->pool_s, failure_msg.n);
-        const auto msg_string_p = (const string*) msg_string_handle.p;
-
-        if (msg_string_p) {
-            fprintf(stdout, "\x1b[1;31mASSERT FAILED:\x1b[0m ");
-            string_output(stdout, msg_string_p);
-            fprintf(stdout, "\n");
-        } else {
-            fprintf(stderr, "\x1b[1;31mASSERT FAILED:\x1b[0m Expected true value here.\n");
-        }
-        
-        return false;
-    }
-
-    c->stack_bp[0] = (value) { .b = 0, .tag = nl_vtag_nil };
-
-    return true;
-}
-
 int main(int argc, const char* argv[]) {
     auto neu_app = nl_driver_new((driver_config) {
         .codename_cstr_literal = "Lepton",
@@ -85,8 +61,9 @@ int main(int argc, const char* argv[]) {
         .max_closures = 8192
     });
 
-    nl_driver_add_native_function(&neu_app, str_from_cstr("assert"), neu_native_assert);
+    nl_driver_add_native_function(&neu_app, str_from_cstr("assert"), nl_native_assert);
     nl_driver_add_native_function(&neu_app, str_from_cstr("printf"), nl_native_printf);
+    nl_driver_add_native_function(&neu_app, str_from_cstr("prompt"), nl_native_prompt);
 
     const auto status = nl_driver_run(&neu_app, argv, argc);
 
