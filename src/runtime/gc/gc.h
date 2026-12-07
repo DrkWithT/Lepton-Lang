@@ -29,7 +29,7 @@ typedef struct nl_gc_packet_t {
 
 typedef struct nl_gc_state_t gc;
 typedef void(*nl_gc_func_t)(gc* g, ent_pool* objects, ent_pool* strings, ent_pool* closures, gc_packet packet);
-typedef void(*nl_gc_queuer_t)(gc* g, ent_pool* home_pool, int32_t entity_id);
+typedef void(*nl_gc_queuer_t)(gc* g, ent_pool* objects, ent_pool* strings, ent_pool* closures, int32_t entity_id);
 
 typedef struct nl_gc_state_t {
     gc_packet* packet_ring;  // ring buffer queueing GC work items (see `gc_packet`)

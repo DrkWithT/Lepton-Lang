@@ -46,10 +46,10 @@ gc_packet gc_pop_packet(gc* g) {
 void gc_noop([[maybe_unused]] gc* g, [[maybe_unused]] ent_pool* objects, [[maybe_unused]] ent_pool* strings, [[maybe_unused]] ent_pool* closures, [[maybe_unused]] gc_packet packet);
 void gc_mark(gc* g, ent_pool* objects, ent_pool* strings, ent_pool* closures, gc_packet packet);
 
-void gc_queue_none([[maybe_unused]] gc* g, [[maybe_unused]] ent_pool* pool, [[maybe_unused]] int32_t id);
-void gc_queue_object_children(gc* g, ent_pool* objects, int32_t id);
-void gc_queue_string_children([[maybe_unused]] gc* g, [[maybe_unused]] ent_pool* objects, [[maybe_unused]] int32_t id);
-void gc_queue_closure_children(gc* g, ent_pool* objects, int32_t id);
+void gc_queue_none([[maybe_unused]] gc* g, [[maybe_unused]] ent_pool* objects, [[maybe_unused]] ent_pool* strings, [[maybe_unused]] ent_pool* closures, [[maybe_unused]] int32_t id);
+void gc_queue_object_children(gc* g, ent_pool* objects, [[maybe_unused]] ent_pool* strings, ent_pool* closures, int32_t id);
+void gc_queue_string_children([[maybe_unused]] gc* g, [[maybe_unused]] ent_pool* objects, [[maybe_unused]] ent_pool* strings, [[maybe_unused]] ent_pool* closures, [[maybe_unused]] int32_t id);
+void gc_queue_closure_children(gc* g, ent_pool* objects, [[maybe_unused]] ent_pool* strings, ent_pool* closures, int32_t id);
 
 const nl_gc_func_t gc_dispatch_table[] = {
     [nl_gc_act_noop] = gc_noop,
@@ -103,10 +103,10 @@ void gc_mark(gc* g, ent_pool* objects, ent_pool* strings, ent_pool* closures, gc
     if ((curr_metadata & nl_age_bitmask) < nl_gc_coming_of_age_v) {
         // ! Case 1: young object
         // ? Lookup and dispatch the appropriate child queueing function based on whether an object, string, or closure was visited. This eliminates an extra branch and check.
-        gc_queuer_table[entity_domain](g, target_domain_pool, entity_id);
+        gc_queuer_table[entity_domain](g, objects, strings, closures, entity_id);
     } else if ((curr_metadata & nl_dirty_bitmask) != 0) {
         // ! Case 2: old and dirty object
-        gc_queuer_table[entity_domain](g, target_domain_pool, entity_id);
+        gc_queuer_table[entity_domain](g, objects, strings, closures, entity_id);
         target_domain_pool->metadata[entity_id] &= (uint8_t) ~nl_dirty_bitmask;
     } // ! Case 3: old and clean objects must be safe skips in converse of cases 1 and 2.
 }
@@ -141,17 +141,17 @@ void gc_mark_full(gc* g, ent_pool* objects, ent_pool* strings, ent_pool* closure
 
     target_domain_pool->metadata[entity_id] |= nl_reach_bitmask;
 
-    gc_queuer_table[entity_domain](g, target_domain_pool, entity_id);
+    gc_queuer_table[entity_domain](g, objects, strings, closures, entity_id);
 }
 
-void gc_queue_none([[maybe_unused]] gc* g, [[maybe_unused]] ent_pool* pool, [[maybe_unused]] int32_t id) {}
+void gc_queue_none([[maybe_unused]] gc* g, [[maybe_unused]] ent_pool* objects, [[maybe_unused]] ent_pool* strings, [[maybe_unused]] ent_pool* closures, [[maybe_unused]] int32_t id) {}
 
-void gc_queue_object_children(gc* g, ent_pool* objects, int32_t id) {
+void gc_queue_object_children(gc* g, ent_pool* objects, [[maybe_unused]] ent_pool* strings, ent_pool* closures, int32_t id) {
     const metatable* const target_object = ent_pool_get_unchecked(objects, id).p;
     const auto target_props_n = target_object->prop_n;
     const auto target_items_n = target_object->item_n;
 
-    // ? Queue all soon-to-be reachable objects referenced by the visited object.
+    // ? Scan properties for objects and closures referenced...
     for (uint16_t prop_pos = 0; prop_pos < target_props_n; prop_pos++) {
         const value* const pval = &target_object->pvals[prop_pos];
 
@@ -166,17 +166,99 @@ void gc_queue_object_children(gc* g, ent_pool* objects, int32_t id) {
                 .id = pval->n,
                 .d = nl_gc_dom_objects,
                 .a = nl_gc_act_mark,
-                .metadata = objects->metadata[pval->n]
+                .metadata = pval_metadata
+            });
+        } else if (pval->tag == nl_vtag_closure) {
+            const auto clos_metadata = closures->metadata[pval->n];
+
+            if ((clos_metadata & nl_reach_bitmask) != 0) {
+                continue;
+            }
+
+            gc_push_packet(g, (gc_packet) {
+                .id = pval->n,
+                .d = nl_gc_dom_closures,
+                .a = nl_gc_act_mark,
+                .metadata = clos_metadata
+            });
+        }
+    }
+
+    // ? Scan for object and closure referenced...
+    for (uint16_t item_pos = 0; item_pos < target_items_n; item_pos++) {
+        const value* const ival = &target_object->ivals[item_pos];
+
+        if (ival->tag == nl_vtag_obj) {
+            const auto ival_metadata = objects->metadata[ival->n];
+
+            if ((ival_metadata & nl_reach_bitmask) != 0) {
+                continue;
+            }
+
+            gc_push_packet(g, (gc_packet) {
+                .id = ival->n,
+                .d = nl_gc_dom_objects,
+                .a = nl_gc_act_mark,
+                .metadata = ival_metadata
+            });
+        } else if (ival->tag == nl_vtag_closure) {
+            const auto clos_metadata = closures->metadata[ival->n];
+
+            if ((clos_metadata & nl_reach_bitmask) != 0) {
+                continue;
+            }
+
+            gc_push_packet(g, (gc_packet) {
+                .id = ival->n,
+                .d = nl_gc_dom_closures,
+                .a = nl_gc_act_mark,
+                .metadata = clos_metadata
             });
         }
     }
 }
 
 // ! IMPORTANT: NO-OP as Lepton strings are not conglomerate types.
-void gc_queue_string_children([[maybe_unused]] gc* c, [[maybe_unused]] ent_pool* objects, [[maybe_unused]] int32_t id) {}
+void gc_queue_string_children([[maybe_unused]] gc* g, [[maybe_unused]] ent_pool* objects, [[maybe_unused]] ent_pool* object_heap, ent_pool* other_pool_2, [[maybe_unused]] int32_t id) {}
 
-void gc_queue_closure_children([[maybe_unused]] gc* c, [[maybe_unused]] ent_pool* objects, [[maybe_unused]] int32_t id) {
-    // todo: implement like gc_queue_object_children via scanning upvalues' ref pointers.
+void gc_queue_closure_children(gc* g, ent_pool* objects, ent_pool* string, ent_pool* closures, int32_t id) {
+    const closure* const target_closure = ent_pool_get_unchecked(closures, id).p;
+    const uint16_t closure_upvals_n = target_closure->upvals_cap;
+
+    for (uint16_t upval_pos = 0; upval_pos < closure_upvals_n; upval_pos++) {
+        const upvalue* const upval_ref = &target_closure->upvals[upval_pos];
+        const auto upval_kind = upval_ref->ref->tag;
+
+        if (upval_kind == nl_vtag_obj) {
+            const auto upval_obj_id = upval_ref->ref->n;
+            const auto upval_obj_metadata = objects->metadata[upval_obj_id];
+    
+            if ((upval_obj_metadata & nl_reach_bitmask) != 0) {
+                continue;
+            }
+    
+            gc_push_packet(g, (gc_packet) {
+                .id = upval_obj_id,
+                .d = nl_gc_dom_objects,
+                .a = nl_gc_act_mark,
+                .metadata = upval_obj_metadata
+            });
+        } else if (upval_kind == nl_vtag_closure) {
+            const auto upval_clos_id = upval_ref->ref->n;
+            const auto upval_clos_metadata = closures->metadata[upval_clos_id];
+
+            if ((upval_clos_metadata & nl_reach_bitmask) != 0) {
+                continue;
+            }
+
+            gc_push_packet(g, (gc_packet) {
+                .id = upval_clos_id,
+                .d = nl_gc_dom_closures,
+                .a = nl_gc_act_mark,
+                .metadata = upval_clos_metadata
+            });
+        }
+    }
 }
 
 [[nodiscard]]
@@ -222,7 +304,7 @@ void gc_scan_roots(gc* g, ent_pool* objects, ent_pool* strings, ent_pool* closur
         const auto target_dirty_id = dirty_ids[dirty_id_pos];
 
         objects->metadata[target_dirty_id] &= (uint8_t) ~nl_dirty_bitmask;
-        gc_queuer_table[nl_gc_dom_objects](g, objects, target_dirty_id);
+        gc_queuer_table[nl_gc_dom_objects](g, objects, strings, closures, target_dirty_id);
     }
 }
 
