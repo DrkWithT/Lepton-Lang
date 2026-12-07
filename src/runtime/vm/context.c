@@ -580,7 +580,7 @@ bool context_set_computed_index(context* c, value object_v, value key_v, value v
         : nullptr;
     const auto index = context_convert_to_i32(c, key_v);
 
-    if (!target_object || index < 0) {
+    if (!target_object || index < 0 || index >= UINT16_MAX) {
         return false;
     }
 

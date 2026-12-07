@@ -110,19 +110,26 @@ bool nl_native_prompt(context* c, uint8_t argc) {
     string s = string_dud();
     bool has_error = false;
 
-    while (!feof(stdin)) {
-        size_t read_count = fread(buf, sizeof(char), nl_readline_max_n, stdin);
+    while (true) {
+        auto read_data = fgets(buf, nl_readline_max_n, stdin);
 
-        if (read_count == 0) {
-            if (ferror(stdin)) {
-                has_error = true;
-            }
-
+        if (!read_data || ferror(stdin)) {
+            has_error = true;
             break;
         }
 
-        string_append_raw(&s, buf, read_count);
+        const auto read_count = strnlen(buf, nl_readline_max_n);
+
+        if (read_count > 0) {
+            buf[read_count - 1] = '\0';
+            string_append_raw(&s, buf, read_count);
+        }
+
         memset(buf, '\0', nl_readline_max_n);
+
+        if (read_count < nl_readline_max_n) {
+            break;
+        }
     }
 
     if (!has_error) {
