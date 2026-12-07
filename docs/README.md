@@ -14,21 +14,13 @@ My experiment of a more expression-oriented, terse, and dynamic scripting langua
 
 ### To Do's
  1. Quality of Life:
-    - Add GC support for closures! **TODO 2**
-    - Add default arguments for user-defined functions. **TODO 5**
-    - Add string indexing.
-    - Add `dbg` expression.
-    - Add `Console` object with static methods:
-      - `readln(prompt?)` that takes a prompt string or `nil` for none.
-      - `printf(fmt, ...)` with format specifiers.
-    - Add `File` API.
-    - Add `Timer` object with static native methods.
-      - `setPrecision(unit: char)`: `s` for seconds, `m` for milliseconds.
-    - Add `Process` object with static native methods:
-      - `getArg(n)`: if `n >= 0 && c <= argc`: a new string is returned, but otherwise `nil`!
+    - Expand `stdlib`. **TODO 1**
+    - Add string indexing. **TODO 2**
+    - Add default arguments for user-defined functions. **TODO 3**
+    - Add `dbg` expression. **TODO 4**
  2. Misc. Improvements...
-    - Add unit test support. **TODO 3**
-    - Test Richards benchmark. **TODO 4**
+    - Add unit test support...
+    - Update living specification...
  3. Quality of Life 2:
     - Improve parser errors.
     - Improve BCC errors.

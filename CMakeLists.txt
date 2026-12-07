@@ -20,7 +20,7 @@ target_sources(neu_impl PRIVATE
     "${NEU_SRCS}/runtime/gc/gc.c"
     "${NEU_SRCS}/runtime/vm/context.c"
     "${NEU_SRCS}/runtime/vm/dispatcher.c"
-    "${NEU_SRCS}/natives/io_builtins.c"
+    "${NEU_SRCS}/natives/std_misc.c"
     "${NEU_SRCS}/driver/driver.c"
 )
 

@@ -179,8 +179,8 @@ SECTION INCOMPLETE
 
 #### Process
  - Type `Process`: This is a builtin, sealed object providing static methods to manage processes and access program arguments.
-   - `Process.neu.selfPath()`: Returns the path to the executable for the running process.
-   - `Process.neu.argv()`: Returns a new list of strings for the process arguments.
+   - `Process.selfPath()`: Returns the path to the executable for the running process.
+   - `Process.selfArgs()`: Returns a new list of strings for the process arguments.
    - `Process.execv(name, ...args)`: Launches a forked process and awaits its completion. If the process stalls for an implementation defined timeout, an automatic KILL signal should be passed to it. On completion, the process exit code is returned as a valid integer.
    - `Process.kill(pid)`: Sends a KILL signal to a process by ID. A boolean is returned on exit _unless_ the process killed is that of the interpreter, and `true` is returned on successful termination or `false` otherwise.
 
