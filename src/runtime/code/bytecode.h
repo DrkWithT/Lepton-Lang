@@ -4,6 +4,7 @@
 #include "runtime/types/value.h"
 #include "runtime/objects/pool.h"
 #include "runtime/objects/ic.h"
+#include "runtime/objects/shape_manager.h"
 
 
 
@@ -76,11 +77,11 @@ typedef struct nl_inst_t {
 
 typedef struct nl_chunk_t {
     uint32_t* upval_entries;    // list of masked `u32`s: lower u16 has CID, upper has slot-ID
-    inst* bc;           // bytecode
-    value* kd;          // constants data
-    ic* icv;            // property-access inline caches
-    uint16_t code_len;  // `inst` count
-    uint16_t code_cap;  // `inst` capacity
+    inst* bc;                   // bytecode
+    value* kd;                  // constants data
+    ic* icv;                    // property-access inline caches
+    uint16_t code_len;          // `inst` count
+    uint16_t code_cap;          // `inst` capacity
     uint16_t k_len;
     uint16_t k_cap;
     uint16_t ic_len;
@@ -97,6 +98,7 @@ typedef struct nl_program_t {
     ent_pool pool_s;        // interned strings
     ent_pool pool_o;        // objects (metatables)
     ent_pool pool_c;        // closures
+    shm shapes;             // shape manager
     dynbuf chunks;
     value* gv;              // global values buffer
     nl_native_t* natives;   // buffer of native function pointers

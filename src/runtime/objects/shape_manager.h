@@ -47,7 +47,7 @@ NL_CXX_INLINE bool shm_should_gc(const shm* sm) {
     return sm->cost >= sm->gc_cost;
 }
 
-[[nodiscard]]
+[[maybe_unused]]
 int32_t shm_add_shape(shm* sm, const shape* moving_s);
 
 void shm_del_shape(shm* sm, int32_t shid);

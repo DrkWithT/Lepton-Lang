@@ -152,19 +152,6 @@ context context_new(program pg, size_t shape_capacity) {
     const value* vm_initial_kp = vm_initial_chunk->kd;
     auto vm_initial_icp = vm_initial_chunk->icv;
 
-    auto shapes = shm_new(shape_capacity, (uint16_t[]) { 3, 4 });
-
-    {
-        shape base_shape = {
-            .entries = dynbuf_new(sizeof(shape_ent), 4, nullptr),
-            .id = 0
-        };
-
-        if (shm_add_shape(&shapes, &base_shape) == -1) {
-            NL_PANIC("Failed to intern blank object layout. This may be a bug", __FILE__, __LINE__)
-        }
-    }
-
     NL_ALLOC_N(nl_default_stack_size, value, vm_stack_buf, __FILE__, __LINE__)
     vm_stack_buf[0] = (value) { .b = 0, .tag = nl_vtag_nil };
     vm_stack_buf[1] = (value) { .b = 0, .tag = nl_vtag_nil };
@@ -191,7 +178,7 @@ context context_new(program pg, size_t shape_capacity) {
         .pool_s = pg.pool_s,
         .pool_o = pg.pool_o,
         .pool_c = pg.pool_c,
-        .shapes = shapes,
+        .shapes = pg.shapes,
         .collector = gc_new(pg.pool_o.max_id, vm_stack_buf, nl_default_stack_size),
         .chunks = pg.chunks,
         .frames = frame_stack,

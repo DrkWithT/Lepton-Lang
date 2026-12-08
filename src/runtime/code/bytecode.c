@@ -114,6 +114,15 @@ program program_dud() {
             .max_id = 0,
             .tenure_id = 0
         },
+        .shapes = {
+            .free_ids = dynbuf_dud(),
+            .realm = nullptr,
+            .transits = nullptr,
+            .cost = 0,
+            .gc_cost = 0,
+            .next_id = 0,
+            .max_id = 0
+        },
         .chunks = dynbuf_dud(),
         .gv = nullptr,
         .natives = nullptr,
@@ -142,6 +151,7 @@ void program_del(void* pg) {
         program_self->natives = nullptr;
     }
 
+    shm_del(&program_self->shapes);
     dynbuf_del(&program_self->chunks);
 }
 

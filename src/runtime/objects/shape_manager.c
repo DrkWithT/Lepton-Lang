@@ -32,7 +32,7 @@ void sht_del(shape_transitions* sht) {
 void sht_add_transit(shape_transitions* sht, uint16_t key_id, int32_t dest_shape_id) {
     const auto insert_pos = sht->entries_n;
     const auto curr_cap = sht->entries_cap;
-    
+
     if (insert_pos >= curr_cap) {
         const auto new_cap = (sht->entries_cap * 3) / 2;
         uint16_t* new_keys = realloc(sht->keys, new_cap * sizeof(uint16_t));
@@ -97,22 +97,32 @@ shm shm_new(int32_t max_shapes, const uint16_t* gc_cost_ratio_pair) {
 }
 
 void shm_del(shm* sm) {
-    for (int32_t shape_id = 0; shape_id < sm->next_id; shape_id++) {
-        sht_del(&sm->transits[shape_id]);
+    dynbuf_del(&sm->free_ids);
 
-        const auto target_shape = &sm->realm[shape_id];
-        
-        // ! The GC might have reset this shape's ID to -1 as a quick marker upon reaping, so do this check to avoid repeat cleanup work.
-        if (target_shape->id != nl_dud_shape_id) {
-            dynbuf_del(&target_shape->entries);
-            target_shape->id = nl_dud_shape_id;
-        }
+    if (sm->realm != nullptr) {
+        free(sm->realm);
+        sm->realm = nullptr;
     }
 
-    dynbuf_del(&sm->free_ids);
+    if (sm->transits != nullptr) {
+        for (int32_t shape_id = 0; shape_id < sm->next_id; shape_id++) {
+            sht_del(&sm->transits[shape_id]);
+            
+            const auto target_shape = &sm->realm[shape_id];
+            
+            // ! The GC might have reset this shape's ID to -1 as a quick marker upon reaping, so do this check to avoid repeat cleanup work.
+            if (target_shape->id != nl_dud_shape_id) {
+                dynbuf_del(&target_shape->entries);
+                target_shape->id = nl_dud_shape_id;
+            }
+        }
+
+        free(sm->transits);
+        sm->transits = nullptr;
+    }
 }
 
-[[nodiscard]]
+[[maybe_unused]]
 int32_t shm_add_shape(shm* sm, const shape* moving_s) {
     const auto next_slot = shm_gen_id(sm);
     auto dest_region = sm->realm + next_slot;
@@ -183,5 +193,7 @@ const shape_transitions* shm_add_shape_transit(shm* sm, int32_t shid, uint16_t k
         return nullptr;
     }
 
-    return sm->transits + shid;
+    sht_add_transit(&sm->transits[shid], key_id, child_shid);
+
+    return &sm->transits[shid];
 }

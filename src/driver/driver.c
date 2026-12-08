@@ -26,11 +26,11 @@ driver nl_driver_new(driver_config config) {
     };
 }
 
-entity_handle_mut nl_driver_add_global_object(driver* d, str global_name, const metatable* object) {
-    return nl_bcc_record_global_object(&d->compiler, &global_name, object);
+entity_handle_mut nl_driver_add_global_object(driver* d, str global_name, const str* names, const value* pvals, uint16_t n) {
+    return nl_bcc_record_global_object(&d->compiler, global_name, names, pvals, n);
 }
 
-bool nl_driver_add_native_function(driver *d, str name, nl_native_t f) {
+int32_t nl_driver_add_native_function(driver *d, str name, nl_native_t f) {
     return nl_bcc_record_native_callable(&d->compiler, &name, f);
 }
 

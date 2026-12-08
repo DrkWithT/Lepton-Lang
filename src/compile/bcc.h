@@ -67,6 +67,7 @@ typedef struct nl_bcc_state_t {
     ent_pool pool_s;        // interned strings
     ent_pool pool_o;        // objects (metatables)
     ent_pool pool_c;        // closures
+    shm shapes;             // shape manager
     dynbuf chunks;          // bytecode chunks
     value* gvals;           // pre-allocated superglobal array
     nl_native_t* natives;   // pre-allocated native function pointers
@@ -88,10 +89,11 @@ bcc_state nl_bcc_state_new(int32_t max_strings, int32_t max_objects, int32_t max
 
 void nl_bcc_state_del(bcc_state* bcc);
 
+// ! SAFETY: parameter `n` MUST equal the number of properties which MUST BE the lengths of `str[]` names and `value[]` pvals.
 [[maybe_unused]]
-entity_handle_mut nl_bcc_record_global_object(bcc_state* bcc, const str* name, const metatable* object);
+entity_handle_mut nl_bcc_record_global_object(bcc_state* bcc, str name, const str* names, const value* pvals, uint16_t n);
 
-bool nl_bcc_record_native_callable(bcc_state* bcc, const str* name, nl_native_t f);
+int32_t nl_bcc_record_native_callable(bcc_state* bcc, const str* name, nl_native_t f);
 
 [[nodiscard]]
 program nl_bcc_compile_tu(bcc_state* bcc, const ast_unit* tu);

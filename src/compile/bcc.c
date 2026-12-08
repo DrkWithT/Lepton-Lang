@@ -1871,6 +1871,14 @@ bcc_state nl_bcc_state_new(int32_t max_strings, int32_t max_objects, int32_t max
     auto loop_buf = dynbuf_new(sizeof(bcc_loopinfo), 4, bcc_loopinfo_del);
 
     ent_pool temp_pool_s = ent_pool_new(sizeof(string), max_strings, string_del), temp_pool_o = ent_pool_new(sizeof(metatable), max_objects, metatable_del), temp_pool_c = ent_pool_new(sizeof(closure), max_closures, dud_deleter);
+    shm temp_shapes = shm_new(max_objects, (uint16_t[]) {2, 3});
+
+    {
+        shm_add_shape(&temp_shapes, &(shape) {
+            .entries = dynbuf_dud(),
+            .id = 0
+        });
+    }
 
     bcc_state temp_bccs = {
         .scopes = scope_buf,
@@ -1878,6 +1886,7 @@ bcc_state nl_bcc_state_new(int32_t max_strings, int32_t max_objects, int32_t max
         .pool_s = temp_pool_s,
         .pool_o = temp_pool_o,
         .pool_c = temp_pool_c,
+        .shapes = temp_shapes,
         .chunks = dynbuf_new(sizeof(chunk), 4, chunk_del),
         .gvals = calloc(bcc_initial_global_cap_v, sizeof(value)),
         .natives = calloc(bcc_initial_natives_cap_v, sizeof(nl_native_t)),
@@ -1903,24 +1912,73 @@ void nl_bcc_state_del(bcc_state* bcc) {
     dynbuf_del(&bcc->scopes);
 }
 
-[[nodiscard]]
-entity_handle_mut nl_bcc_record_global_object(bcc_state* bcc, const str* name, const metatable* object) {
-    auto global_obj_handle = ent_pool_add(&bcc->pool_o, object);
+[[maybe_unused]]
+entity_handle_mut nl_bcc_record_global_object(bcc_state* bcc, str name, const str* names, const value* pvals, uint16_t n) {
+    NL_ALLOC_N(n, value, temp_pvals, __FILE__, __LINE__)
+    memcpy(temp_pvals, pvals, n * sizeof(value));
 
-    if (!bcc_record_global(bcc, *name, (value) {
-        .n = global_obj_handle.id,
+    // ! IMPORTANT: internally asserts that IDs are not exhausted for all additions, so no check is needed.
+    auto global_object_handle = ent_pool_add(&bcc->pool_o, &(metatable) {
+        .pvals = temp_pvals,
+        .ivals = nullptr,
+        .shape_id = 0,
+        .proto_obj_id = -1,
+        .prop_cap = n,
+        .prop_n = n,
+        .item_cap = 0,
+        .item_n = 0
+    });
+    metatable* global_object = global_object_handle.p;
+    const int32_t global_object_id = global_object_handle.id;
+    int32_t parent_shape_id = 0;
+    int32_t global_obj_shape_id = 0;
+    uint16_t next_prop_slot = 0;
+
+    for (size_t prop_pos = 0; prop_pos < n; prop_pos++) {
+        const dynbuf* const parent_shape_entries = &shm_get_shape_unchecked(&bcc->shapes, parent_shape_id)->entries;
+        uint16_t next_key_id = bcc_record_prop_key_imm(bcc, names[prop_pos]);
+
+        // ! IMPORTANT: add immutable property to builtin's WIP shape for anti-tampering
+        auto next_shape_entries = dynbuf_new(sizeof(shape_ent), next_prop_slot + 1, nullptr);
+        memcpy(next_shape_entries.data, parent_shape_entries->data, parent_shape_entries->n);
+        next_shape_entries.n = next_prop_slot;
+
+        dynbuf_push(&next_shape_entries, &(shape_ent) {
+            .key_sid = next_key_id,
+            .offset = next_prop_slot,
+            .meta = 0x00
+        });
+
+        // ? Track next derived shapes and their transitions as new properties are added...
+        global_obj_shape_id = shm_add_shape(&bcc->shapes, &(shape) {
+            .entries = next_shape_entries,
+            .id = 0
+        });
+        shm_get_shape_mut_unchecked(&bcc->shapes, global_obj_shape_id)->id = global_obj_shape_id;
+
+        shm_add_shape_transit(&bcc->shapes, parent_shape_id, next_key_id, global_obj_shape_id);
+
+        parent_shape_id = global_obj_shape_id;
+        next_prop_slot++;
+    }
+
+    // ! IMPORTANT: patch builtin's layout information with generated shape...
+    global_object->shape_id = global_obj_shape_id;
+
+    if (bcc_record_global(bcc, name, (value) {
+        .n = global_object_id,
         .tag = nl_vtag_obj
     })) {
+        return global_object_handle;
+    } else {
         return (entity_handle_mut) {
             .p = nullptr,
             .id = 0
         };
     }
-
-    return global_obj_handle;
 }
 
-bool nl_bcc_record_native_callable(bcc_state* bcc, const str* name, nl_native_t f) {
+int32_t nl_bcc_record_native_callable(bcc_state* bcc, const str* name, nl_native_t f) {
     const auto next_trampoline_chunk_id = bcc_start_chunk(bcc);
 
     bcc->curr_cid = next_trampoline_chunk_id;
@@ -1960,7 +2018,7 @@ bool nl_bcc_record_native_callable(bcc_state* bcc, const str* name, nl_native_t 
     return bcc_record_global(bcc, *name, (value) {
         .n = closure_id,
         .tag = nl_vtag_closure
-    })->tag != nl_bcc_sym_invalid;
+    })->n;
 }
 
 [[nodiscard]]
@@ -2016,11 +2074,12 @@ program nl_bcc_compile_tu(bcc_state* bcc, const ast_unit* tu) {
     const auto top_level_result_reg = bcc_normalize_to_local_reg(bcc, last_item_result);
 
     if (bcc->errors > 0) {
-        dynbuf_del(&bcc->chunks);
-        free(bcc->gvals);
         ent_pool_del(&bcc->pool_c);
         ent_pool_del(&bcc->pool_o);
         ent_pool_del(&bcc->pool_s);
+        shm_del(&bcc->shapes);
+        dynbuf_del(&bcc->chunks);
+        free(bcc->gvals);
 
         return program_dud();
     }
@@ -2036,6 +2095,7 @@ program nl_bcc_compile_tu(bcc_state* bcc, const ast_unit* tu) {
         .pool_s = bcc->pool_s,
         .pool_o = bcc->pool_o,
         .pool_c = bcc->pool_c,
+        .shapes = bcc->shapes,
         .chunks = bcc->chunks,
         .gv = bcc->gvals,
         .natives = bcc->natives,
