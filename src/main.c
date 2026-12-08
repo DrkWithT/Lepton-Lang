@@ -1,6 +1,7 @@
 #include "driver/driver.h"
 #include "runtime/vm/context.h"
 #include "natives/std_misc.h"
+#include "natives/std_fmt.h"
 
 
 
@@ -54,8 +55,8 @@ int main(int argc, const char* argv[]) {
         .codename_cstr_literal = "Lepton",
         .lepton_lexicals = lepton_lexical_specials,
         .version_major = 0,
-        .version_minor = 2,
-        .version_patch = 2,
+        .version_minor = 3,
+        .version_patch = 0,
         .max_strings = 1024,
         .max_objects = 16384,
         .max_closures = 8192
@@ -64,6 +65,25 @@ int main(int argc, const char* argv[]) {
     nl_driver_add_native_function(&neu_app, str_from_cstr("assert"), nl_native_assert);
     nl_driver_add_native_function(&neu_app, str_from_cstr("printf"), nl_native_printf);
     nl_driver_add_native_function(&neu_app, str_from_cstr("prompt"), nl_native_prompt);
+
+    nl_driver_add_global_object(&neu_app,
+        str_from_cstr("Fmt"),
+        (str[]) {
+            str_from_cstr("format"),
+            str_from_cstr("trim")
+        },
+        (value[]) {
+            (value) {
+                .n = nl_driver_add_native_function(&neu_app, str_from_cstr("__str_format"), nl_native_str_format),
+                .tag = nl_vtag_closure
+            },
+            (value) {
+                .n = nl_driver_add_native_function(&neu_app, str_from_cstr("__str_trim"), nl_native_str_trim),
+                .tag = nl_vtag_closure
+            }
+        },
+        2
+    );
 
     const auto status = nl_driver_run(&neu_app, argv, argc);
 

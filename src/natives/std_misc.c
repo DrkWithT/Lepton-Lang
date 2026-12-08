@@ -1,3 +1,4 @@
+#include "common/strs.h"
 #include "natives/std_misc.h"
 
 
@@ -32,14 +33,15 @@ bool nl_native_assert(context* c, uint8_t arg_count) {
 bool nl_native_printf(context* c, uint8_t argc) {
     // ! + 2 from layout's BP: | RET-REG === SELF === BP | CALLEE-VALUE | LOCAL_REGS, etc....
     const value* args_it = &c->stack_bp[2];
-    const string* const fmt_string = ent_pool_get(&c->pool_s, (args_it[0].tag == nl_vtag_str) ? args_it[0].n : -1).p;
-    const auto fmt_string_len = fmt_string->n;
-
+    const string* const fmt_string = ent_pool_get(&c->pool_s, (args_it->tag == nl_vtag_str) ? args_it->n : -1).p;
+    
     if (!fmt_string) {
         c->stack_bp[0] = (value) { .b = 0, .tag = nl_vtag_nil };
-
+        
         return false;
     }
+
+    const auto fmt_string_len = fmt_string->n;
 
     // ? Pass fmt string.
     args_it++;
