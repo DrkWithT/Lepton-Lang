@@ -97,13 +97,6 @@ shm shm_new(int32_t max_shapes, const uint16_t* gc_cost_ratio_pair) {
 }
 
 void shm_del(shm* sm) {
-    dynbuf_del(&sm->free_ids);
-
-    if (sm->realm != nullptr) {
-        free(sm->realm);
-        sm->realm = nullptr;
-    }
-
     if (sm->transits != nullptr) {
         for (int32_t shape_id = 0; shape_id < sm->next_id; shape_id++) {
             sht_del(&sm->transits[shape_id]);
@@ -120,6 +113,13 @@ void shm_del(shm* sm) {
         free(sm->transits);
         sm->transits = nullptr;
     }
+
+    if (sm->realm != nullptr) {
+        free(sm->realm);
+        sm->realm = nullptr;
+    }
+
+    dynbuf_del(&sm->free_ids);
 }
 
 [[maybe_unused]]
@@ -158,7 +158,7 @@ const shape* shm_get_shape(shm* sm, int32_t shid) {
         return nullptr;
     }
 
-    return sm->realm + shid;
+    return &sm->realm[shid];
 }
 
 [[nodiscard]]
@@ -167,7 +167,7 @@ shape* shm_get_shape_mut(shm* sm, int32_t shid) {
         return nullptr;
     }
 
-    return sm->realm + shid;
+    return &sm->realm[shid];
 }
 
 [[nodiscard]]
@@ -176,7 +176,7 @@ const shape_transitions* shm_get_shape_transits(const shm* sm, int32_t shid) {
         return nullptr;
     }
 
-    return sm->transits + shid;
+    return &sm->transits[shid];
 }
 
 [[nodiscard]]
@@ -185,7 +185,7 @@ shape_transitions* shm_get_mut_shape_transits(shm* sm, int32_t shid) {
         return nullptr;
     }
 
-    return sm->transits + shid;
+    return &sm->transits[shid];
 }
 
 const shape_transitions* shm_add_shape_transit(shm* sm, int32_t shid, uint16_t key_id, int32_t child_shid) {

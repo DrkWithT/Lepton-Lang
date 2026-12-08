@@ -115,9 +115,9 @@ def VmTrait = new nil {
         };
 
         self.code = calleeChunk.code;
+        self.kp = calleeChunk.konsts;
         self.bp = tempCalleeBp;
         self.pc = 0;
-        self.kp = calleeChunk.konsts;
     },
     return: fun () -> {
         def expiringFrame = self.frames;

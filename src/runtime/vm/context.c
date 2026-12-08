@@ -466,11 +466,11 @@ void context_init_property(context* c, value object_v, uint16_t key_id, value in
         }
     );
 
+    shm_add_shape_transit(&c->shapes, target_object->shape_id, key_id, fresh_shape_id);
+
     target_object->shape_id = fresh_shape_id;
     target_object->pvals[duped_object_shape_next_pos] = initial_v;
     target_object->prop_n = duped_object_shape_next_pos + 1;
-
-    sht_add_transit(target_shape_transitions_list, key_id, fresh_shape_id);
 }
 
 [[nodiscard]]
