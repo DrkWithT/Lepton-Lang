@@ -4,6 +4,120 @@
 
 
 [[nodiscard]]
+bool nl_native_str_len(context* c, uint8_t argc) {
+    const value* args_it = &c->stack_bp[2];
+    const string* const fmt_string = ent_pool_get(&c->pool_s, (args_it->tag == nl_vtag_str) ? args_it->n : -1).p;
+
+    if (!fmt_string) {
+        c->stack_bp[0] = (value) {
+            .b = 0,
+            .tag = nl_vtag_nil
+        };
+
+        return false;
+    }
+
+    const int32_t s_length = fmt_string->n;
+
+    c->stack_bp[0] = (value) {
+        .n = s_length,
+        .tag = nl_vtag_int
+    };
+
+    return true;
+}
+
+[[nodiscard]]
+bool nl_native_str_get_char(context* c, uint8_t argc) {
+    const value* args_it = &c->stack_bp[2];
+    const string* const src_string = ent_pool_get(&c->pool_s, (args_it->tag == nl_vtag_str) ? args_it->n : -1).p;
+
+    if (!src_string) {
+        c->stack_bp[0] = (value) {
+            .b = 0,
+            .tag = nl_vtag_nil
+        };
+        
+        return false;
+    }
+
+    const auto pos_v = args_it[1];
+
+    if (pos_v.tag != nl_vtag_int) {
+        c->stack_bp[0] = (value) {
+            .b = 0,
+            .tag = nl_vtag_nil
+        };
+
+        return true;
+    }
+
+    const auto pos_i32 = pos_v.n;
+
+    if (pos_i32 < 0 || pos_i32 >= src_string->n) {
+        c->stack_bp[0] = (value) {
+            .b = 0,
+            .tag = nl_vtag_nil
+        };
+
+        return true;
+    }
+
+    c->stack_bp[0] = (value) {
+        .n = src_string->data[pos_i32],
+        .tag = nl_vtag_int
+    };
+
+    return true;
+}
+
+[[nodiscard]]
+bool nl_native_str_slice(context* c, uint8_t argc) {
+    const value* args_it = &c->stack_bp[2];
+    const string* const fmt_string = ent_pool_get(&c->pool_s, (args_it->tag == nl_vtag_str) ? args_it->n : -1).p;
+
+    if (!fmt_string) {
+        c->stack_bp[0] = (value) {
+            .b = 0,
+            .tag = nl_vtag_nil
+        };
+
+        return false;
+    }
+
+    const value slice_start_v = args_it[1], slice_length_v = args_it[2];
+
+    if (slice_start_v.tag != nl_vtag_int || slice_length_v.tag != nl_vtag_int) {
+        c->stack_bp[0] = (value) {
+            .b = 0,
+            .tag = nl_vtag_nil
+        };
+
+        return true;
+    }
+
+    const int32_t slice_start = slice_start_v.n, slice_length = slice_length_v.n;
+
+    if (slice_start < 0 || slice_start + slice_length > fmt_string->n) {
+        c->stack_bp[0] = (value) {
+            .b = 0,
+            .tag = nl_vtag_nil
+        };
+
+        return true;
+    }
+
+    auto s_sliced = string_new(&fmt_string->data[slice_start], slice_length);
+
+    c->stack_bp[0] = (value) {
+        .n = ent_pool_add(&c->pool_s, &s_sliced).id,
+        .tag = nl_vtag_str
+    };
+
+    return true;
+}
+
+[[nodiscard]]
 bool nl_native_str_format(context* c, uint8_t argc) {
     const value* args_it = &c->stack_bp[2];
     const string* const fmt_string = ent_pool_get(&c->pool_s, (args_it->tag == nl_vtag_str) ? args_it->n : -1).p;
@@ -133,7 +247,7 @@ bool nl_native_str_trim(context* c, uint8_t argc) {
 end_leading_ws_skip:
 
     for (; trailing_it >= leading_it; trailing_it--) {
-        switch (*leading_it) {
+        switch (*trailing_it) {
             case ' ':
             case '\t':
             case '\v':
@@ -146,7 +260,7 @@ end_leading_ws_skip:
 end_trailing_ws_skip:
 
     if (leading_it < end_it) {        
-        const size_t s_trimmed_length = end_it - leading_it + 1;
+        const size_t s_trimmed_length = trailing_it - leading_it + 1;
 
         memcpy(s_arg->data, leading_it, s_trimmed_length);
         s_arg->n = s_trimmed_length;

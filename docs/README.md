@@ -15,7 +15,6 @@ My experiment of a more expression-oriented, terse, and dynamic scripting langua
 ### To Do's
  1. Quality of Life:
     - Expand `stdlib`. **TODO 1**
-    - Add string indexing. **TODO 2**
     - Add default arguments for user-defined functions. **TODO 3**
     - Add `dbg` expression. **TODO 4**
  2. Misc. Improvements...

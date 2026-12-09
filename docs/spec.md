@@ -8,6 +8,7 @@
  - `0.1.0`: Elaborated descriptions of boolean, integer, and string types and their representations.
  - `0.2.0`: Update grammar rules for bitwise expressions.
  - `0.3.0`: Add descriptions of process, string handling, and console APIs for the stdlib. The `def` and `expr-stmt` syntaxes are now described too.
+ - `0.4.0`: Add descriptions for initial `Fmt` object which handles string manipulation.
 
 ### Contents
  1. [Introduction](#introduction)
@@ -189,6 +190,9 @@ SECTION INCOMPLETE
 PLANNED
 
 #### String Handling
+ - `Fmt.len(s)`: This function is meant for querying the length of a primitive string. If the argument `s` is a string type, its internal length is returned as an `int`. Otherwise, `nil` is returned for error handling.
+ - `Fmt.getChar(s, pos)`: This function is meant for querying a single character from a primitive string. If the argument `s` is a string type _and_ `pos` is an `int` in bounds of the string (`[0, N)`), the ASCII letter is returned. Otherwise, `nil` is returned for error handling.
+ - `Fmt.slice(s, start, length)`: This function is meant for creating a substring of a primitive string. If the argument `s` is a string type _and_ `start` and `length` would be in bounds of the original string (`(start + length) < N` _and_ `start >= 0`), the ASCII letter is returned. Otherwise, `nil` is returned for error handling.
  - `Fmt.format(fmt, ...args)`: This function is meant to superseede the need for clunky string concatentations or complex format string syntax. A format string is passed in first with `?` placeholders. All argument values that correspond to a `?` must be formatted into the string. The new string is returned.
  - `Fmt.trim(s)`: Returns a copy of a string without leading and trailing ASCII whitespace. Thus, purely whitespaced strings must yield empty ones.
 
