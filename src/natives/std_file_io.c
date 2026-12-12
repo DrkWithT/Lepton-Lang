@@ -1,4 +1,6 @@
 #include <unistd.h>
+#include <sys/types.h>
+#include <sys/stat.h>
 #include <fcntl.h>
 #include "natives/std_file_io.h"
 #include "runtime/types/table.h"
@@ -8,7 +10,7 @@
 static const int32_t nl_default_file_open_flags = O_CREAT | O_RDWR;
 
 [[nodiscard]]
-bool nl_native_fio_open(context* c, uint8_t argc) {
+bool nl_native_fio_file_open(context* c, uint8_t argc) {
     const value* const args = &c->stack_bp[2];
 
     if (args->tag != nl_vtag_str) {
@@ -261,14 +263,36 @@ bool nl_native_file_read(context* c, uint8_t argc) {
 
 [[nodiscard]]
 bool nl_native_file_timestamp(context* c, uint8_t argc) {
-    puts("ERROR: Not Implemented!");
+    const value* const self_v = &c->stack_bp[0];
+    const metatable* const file_object = ent_pool_get(&c->pool_o, (self_v->tag == nl_vtag_obj) ? self_v->n : -1).p;
+
+    if (!file_object) {
+        c->stack_bp[0] = (value) {
+            .b = 0,
+            .tag = nl_vtag_nil
+        };
+
+        return false;
+    }
+
+    const int32_t internal_fd = file_object->ivals[nl_file_fd_offset].n;
+    struct stat fd_info = {0};
+
+    if (fstat(internal_fd, &fd_info) != 0) {
+        c->stack_bp[0] = (value) {
+            .b = 0,
+            .tag = nl_vtag_nil
+        };
+
+        return true;
+    }
 
     c->stack_bp[0] = (value) {
-        .b = 0,
-        .tag = nl_vtag_nil
+        .f = (float) fd_info.st_atimespec.tv_sec + (float) fd_info.st_atimespec.tv_nsec / 1000000000.0f,
+        .tag = nl_vtag_num
     };
 
-    return false;
+    return true;
 }
 
 [[nodiscard]]

@@ -9,6 +9,7 @@
  - `0.2.0`: Update grammar rules for bitwise expressions.
  - `0.3.0`: Add descriptions of process, string handling, and console APIs for the stdlib. The `def` and `expr-stmt` syntaxes are now described too.
  - `0.4.0`: Add descriptions for initial `Fmt` object which handles string manipulation.
+ - `0.5.0`: Revamp file I/O API descriptions for stdlib.
 
 ### Contents
  1. [Introduction](#introduction)
@@ -187,13 +188,11 @@ SECTION INCOMPLETE
 #### File I/O
 
 ##### FIO constants
- - `FIO.R = 0b01`
- - `FIO.W = 0b10`
- - `FIO.RW = 0b11`
- - `FIO.A = 0b100`
+ - `FIO.OPT_R = int(0b00)`
+ - `FIO.OPT_RW = int(0b10)`
+ - `FIO.open(path, flags) -> File`
 
 ###### File methods: (File may be an array metatable with used slots for props)
- - `File.open(path, flags)`
  - `File.path() -> string`
  - `File.getFlag(flag_id) -> boolean`
  - `File.write(buf, n) -> number`

@@ -6,6 +6,7 @@
 
 
 
+// ? Special lexical items: keywords or operators in the Lepton language.
 const lex_item lepton_lexical_specials[] = {
     (lex_item) { .s = {.s = "def", .n = 3}, .tag = nl_tk_kw_def},
     (lex_item) { .s = {.s = "fun", .n = 3}, .tag = nl_tk_kw_fun},
@@ -56,7 +57,7 @@ int main(int argc, const char* argv[]) {
         .codename_cstr_literal = "Lepton",
         .lepton_lexicals = lepton_lexical_specials,
         .version_major = 0,
-        .version_minor = 3,
+        .version_minor = 4,
         .version_patch = 0,
         .max_strings = 1024,
         .max_objects = 16384,
@@ -90,16 +91,38 @@ int main(int argc, const char* argv[]) {
     nl_driver_set_builtin_trait_id(&neu_app, nl_builtin_id_file, file_trait_id);
 
     nl_driver_add_global_object(&neu_app,
+        str_from_cstr("FIO"),
+        (str[]) {
+            str_from_cstr("OPT_R"),
+            str_from_cstr("OPT_RW"),
+            str_from_cstr("openFile")
+        },
+        (value[]) {
+            (value) { .n = nl_fio_flag_r, .tag = nl_vtag_int },
+            (value) { .n = nl_fio_flag_rw, .tag = nl_vtag_int },
+            (value) { .n = nl_driver_add_native_function(&neu_app, str_from_cstr("__fio_file_open"), nl_native_fio_file_open), .tag = nl_vtag_closure },
+        },
+        3,
+        -1
+    );
+
+    nl_driver_add_global_object(&neu_app,
         str_from_cstr("Fmt"),
         (str[]) {
+            str_from_cstr("len"),
+            str_from_cstr("getChar"),
+            str_from_cstr("slice"),
             str_from_cstr("format"),
             str_from_cstr("trim")
         },
         (value[]) {
+            (value) { .n = nl_driver_add_native_function(&neu_app, str_from_cstr("__str_len"), nl_native_str_len)},
+            (value) { .n = nl_driver_add_native_function(&neu_app, str_from_cstr("__str_get_char"), nl_native_str_get_char)},
+            (value) { .n = nl_driver_add_native_function(&neu_app, str_from_cstr("__str_slice"), nl_native_str_slice)},
             (value) { .n = nl_driver_add_native_function(&neu_app, str_from_cstr("__str_format"), nl_native_str_format), .tag = nl_vtag_closure },
             (value) { .n = nl_driver_add_native_function(&neu_app, str_from_cstr("__str_trim"), nl_native_str_trim), .tag = nl_vtag_closure }
         },
-        2,
+        5,
         -1
     );
 
