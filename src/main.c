@@ -2,6 +2,7 @@
 #include "runtime/vm/context.h"
 #include "natives/std_misc.h"
 #include "natives/std_fmt.h"
+#include "natives/std_file_io.h"
 
 
 
@@ -66,6 +67,28 @@ int main(int argc, const char* argv[]) {
     nl_driver_add_native_function(&neu_app, str_from_cstr("printf"), nl_native_printf);
     nl_driver_add_native_function(&neu_app, str_from_cstr("prompt"), nl_native_prompt);
 
+    const int32_t file_trait_id = nl_driver_add_global_object(&neu_app,
+        str_from_cstr("__TrtFile"),
+        (str[]) {
+            str_from_cstr("path"),
+            str_from_cstr("getFlag"),
+            str_from_cstr("write"),
+            str_from_cstr("read"),
+            str_from_cstr("timestamp")
+        },
+        (value[]) {
+            (value) { .n = nl_driver_add_native_function(&neu_app, str_from_cstr("__file_get_path"), nl_native_file_get_path), .tag = nl_vtag_closure },
+            (value) { .n = nl_driver_add_native_function(&neu_app, str_from_cstr("__file_get_flag"), nl_native_file_get_flag), .tag = nl_vtag_closure },
+            (value) { .n = nl_driver_add_native_function(&neu_app, str_from_cstr("__file_write"), nl_native_file_write), .tag = nl_vtag_closure },
+            (value) { .n = nl_driver_add_native_function(&neu_app, str_from_cstr("__file_read"), nl_native_file_read), .tag = nl_vtag_closure },
+            (value) { .n = nl_driver_add_native_function(&neu_app, str_from_cstr("__file_timestamp"), nl_native_file_timestamp), .tag = nl_vtag_closure }
+        },
+        5,
+        -1
+    ).id;
+
+    nl_driver_set_builtin_trait_id(&neu_app, nl_builtin_id_file, file_trait_id);
+
     nl_driver_add_global_object(&neu_app,
         str_from_cstr("Fmt"),
         (str[]) {
@@ -73,16 +96,11 @@ int main(int argc, const char* argv[]) {
             str_from_cstr("trim")
         },
         (value[]) {
-            (value) {
-                .n = nl_driver_add_native_function(&neu_app, str_from_cstr("__str_format"), nl_native_str_format),
-                .tag = nl_vtag_closure
-            },
-            (value) {
-                .n = nl_driver_add_native_function(&neu_app, str_from_cstr("__str_trim"), nl_native_str_trim),
-                .tag = nl_vtag_closure
-            }
+            (value) { .n = nl_driver_add_native_function(&neu_app, str_from_cstr("__str_format"), nl_native_str_format), .tag = nl_vtag_closure },
+            (value) { .n = nl_driver_add_native_function(&neu_app, str_from_cstr("__str_trim"), nl_native_str_trim), .tag = nl_vtag_closure }
         },
-        2
+        2,
+        -1
     );
 
     const auto status = nl_driver_run(&neu_app, argv, argc);

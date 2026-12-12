@@ -180,28 +180,39 @@ SECTION INCOMPLETE
 
 #### Process
  - Type `Process`: This is a builtin, sealed object providing static methods to manage processes and access program arguments.
-   - `Process.selfPath()`: Returns the path to the executable for the running process.
    - `Process.selfArgs()`: Returns a new list of strings for the process arguments.
    - `Process.execv(name, ...args)`: Launches a forked process and awaits its completion. If the process stalls for an implementation defined timeout, an automatic KILL signal should be passed to it. On completion, the process exit code is returned as a valid integer.
    - `Process.kill(pid)`: Sends a KILL signal to a process by ID. A boolean is returned on exit _unless_ the process killed is that of the interpreter, and `true` is returned on successful termination or `false` otherwise.
 
 #### File I/O
 
-PLANNED
+##### FIO constants
+ - `FIO.R = 0b01`
+ - `FIO.W = 0b10`
+ - `FIO.RW = 0b11`
+ - `FIO.A = 0b100`
 
-#### String Handling
+###### File methods: (File may be an array metatable with used slots for props)
+ - `File.open(path, flags)`
+ - `File.path() -> string`
+ - `File.getFlag(flag_id) -> boolean`
+ - `File.write(buf, n) -> number`
+ - `File.read(buf, n) -> number`
+ - `File.timestamp() -> number`: TBA
+
+##### String Handling
  - `Fmt.len(s)`: This function is meant for querying the length of a primitive string. If the argument `s` is a string type, its internal length is returned as an `int`. Otherwise, `nil` is returned for error handling.
  - `Fmt.getChar(s, pos)`: This function is meant for querying a single character from a primitive string. If the argument `s` is a string type _and_ `pos` is an `int` in bounds of the string (`[0, N)`), the ASCII letter is returned. Otherwise, `nil` is returned for error handling.
  - `Fmt.slice(s, start, length)`: This function is meant for creating a substring of a primitive string. If the argument `s` is a string type _and_ `start` and `length` would be in bounds of the original string (`(start + length) < N` _and_ `start >= 0`), the ASCII letter is returned. Otherwise, `nil` is returned for error handling.
  - `Fmt.format(fmt, ...args)`: This function is meant to superseede the need for clunky string concatentations or complex format string syntax. A format string is passed in first with `?` placeholders. All argument values that correspond to a `?` must be formatted into the string. The new string is returned.
- - `Fmt.trim(s)`: Returns a copy of a string without leading and trailing ASCII whitespace. Thus, purely whitespaced strings must yield empty ones.
+ - `Fmt.trim(s)`: Returns a string without leading and trailing ASCII whitespace. The space removal is in-place. Thus, purely whitespaced strings must yield empty ones.
 
-#### Console / Misc.
+##### Console / Misc.
  - `printf`: This is a variadic function for printing formatted text. It prints up to 255 arguments after its required format string. The format string uses `?` as the placeholder for every next argument. If there are more arguments after the formatted string than `?`, they are ignored. If there are less arguments after the formatted string, a blank space is printed per placeholder. `nil` is returned.
  - `prompt`: This is a function meant for a synchronous, blocking read of a LF delimited line. It takes one argument: an optional prompt string. If the prompt is `nil`, no prompt is printed. The user input is read as ASCII into a string and returned. `nil` is returned on any error.
    - The implementation _should_ report an error message for convenience.
  - `assert`: This is a function meant for testing assumptions in a user program. It takes two arguments: a value which must be `true` with a manadatory error message. If the value is `true`, execution continues normally, but other values must abort the interpreter with a failed exit status. It returns `nil` on success.
 
-#### Timer
+##### Timer
 
 PLANNED
