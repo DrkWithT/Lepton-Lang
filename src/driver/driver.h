@@ -41,7 +41,11 @@ typedef struct nl_driver_t {
 [[nodiscard]]
 driver nl_driver_new(driver_config config);
 
-entity_handle_mut nl_driver_add_global_object(driver* d, str global_name, const str* names, const value* pvals, uint16_t n);
+NL_CXX_INLINE void nl_driver_set_builtin_trait_id(driver* d, uint8_t trait_slot, int32_t trait_id) {
+    nl_bcc_bind_builtin_trait_id(&d->compiler, trait_slot, trait_id);
+}
+
+entity_handle_mut nl_driver_add_global_object(driver* d, str global_name, const str* names, const value* pvals, uint16_t n, int32_t proto_id);
 
 int32_t nl_driver_add_native_function(driver *d, str name, nl_native_t f);
 

@@ -71,6 +71,7 @@ typedef struct nl_bcc_state_t {
     dynbuf chunks;          // bytecode chunks
     value* gvals;           // pre-allocated superglobal array
     nl_native_t* natives;   // pre-allocated native function pointers
+    int32_t* builtin_proto_ids;
     const str* source;
     uint16_t gvals_cap;
     uint16_t gvals_n;
@@ -89,9 +90,13 @@ bcc_state nl_bcc_state_new(int32_t max_strings, int32_t max_objects, int32_t max
 
 void nl_bcc_state_del(bcc_state* bcc);
 
+NL_CXX_INLINE void nl_bcc_bind_builtin_trait_id(bcc_state* bcc, uint8_t slot, int32_t trait_id) {
+    bcc->builtin_proto_ids[slot] = trait_id;
+}
+
 // ! SAFETY: parameter `n` MUST equal the number of properties which MUST BE the lengths of `str[]` names and `value[]` pvals.
 [[maybe_unused]]
-entity_handle_mut nl_bcc_record_global_object(bcc_state* bcc, str name, const str* names, const value* pvals, uint16_t n);
+entity_handle_mut nl_bcc_record_global_object(bcc_state* bcc, str name, const str* names, const value* pvals, uint16_t n, int32_t proto_id);
 
 int32_t nl_bcc_record_native_callable(bcc_state* bcc, const str* name, nl_native_t f);
 

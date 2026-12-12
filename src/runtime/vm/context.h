@@ -33,7 +33,6 @@ typedef struct nl_context_frame_t {
  This data type encapsulates the entire runtime state of the Neu language. It is meant to hold VM state for managing memory, execution location, call frames, etc. Also, native functions which are added to the interpreter MUST take in a pointer to this state.
 
  */
-// TODO: Add shape_manager into context before implementing object handling methods.
 typedef struct nl_context_t {
     ent_pool pool_s;    // interned strings
     ent_pool pool_o;    // objects (metatables)
@@ -44,12 +43,13 @@ typedef struct nl_context_t {
     dynbuf frames;
     value* stack;       // all register slots
     value* gv;          // global values buffer
-    const inst* base_ip;     // code start of chunk
-    const inst* ip;  // points to first byte of encoded instruction
+    const inst* base_ip;    // code start of chunk
+    const inst* ip;     // points to first byte of encoded instruction
     const value* kp;    // points to chunk constants
     ic* icp;            // points to chunk ICs
     value* stack_bp;
     nl_native_t* natives;   // points to buffer of native function pointers
+    int32_t* builtin_proto_ids;
     uint32_t curr_stack_tp;   // tracked stack top via callee register window
     uint32_t stack_sz;
     uint16_t gv_len;    // global value count (determined at bytecode compilation)

@@ -8,6 +8,13 @@
 
 
 
+/// Fwd. decl for Neu VM builtin trait object IDs:
+typedef enum nl_builtin_proto_id_t : uint8_t {
+    nl_builtin_id_file = 0,
+    // nl_builtin_id_foo = 1,
+    // nl_builtin_id_bar = 2
+} builtin_proto_id;
+
 /// Fwd. decl for Neu VM context type.
 typedef struct nl_context_t context;
 
@@ -102,6 +109,7 @@ typedef struct nl_program_t {
     dynbuf chunks;
     value* gv;              // global values buffer
     nl_native_t* natives;   // buffer of native function pointers
+    int32_t* builtin_proto_ids; // buffer of max 16 builtin proto / trait objects' IDs
     uint16_t gv_len;
     uint16_t gv_cap;
     uint16_t natives_len;

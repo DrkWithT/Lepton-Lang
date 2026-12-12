@@ -126,6 +126,7 @@ program program_dud() {
         .chunks = dynbuf_dud(),
         .gv = nullptr,
         .natives = nullptr,
+        .builtin_proto_ids = nullptr,
         .gv_cap = 0,
         .gv_len = 0,
         .natives_cap = 0,
@@ -149,6 +150,11 @@ void program_del(void* pg) {
     if (program_self->natives) {
         free(program_self->natives);
         program_self->natives = nullptr;
+    }
+
+    if (program_self->builtin_proto_ids) {
+        free(program_self->builtin_proto_ids);
+        program_self->builtin_proto_ids = nullptr;
     }
 
     shm_del(&program_self->shapes);

@@ -174,6 +174,10 @@ context context_new(program pg, size_t shape_capacity) {
         dynbuf_push(&frame_stack, &top_frame);
     }
 
+    ent_pool_tenure(&pg.pool_s);
+    ent_pool_tenure(&pg.pool_o);
+    ent_pool_tenure(&pg.pool_c);
+
     return (context) {
         .pool_s = pg.pool_s,
         .pool_o = pg.pool_o,
@@ -190,6 +194,7 @@ context context_new(program pg, size_t shape_capacity) {
         .icp = vm_initial_icp,
         .stack_bp = vm_stack_buf,
         .natives = pg.natives,
+        .builtin_proto_ids = pg.builtin_proto_ids,
         .curr_stack_tp = vm_initial_chunk->regs_n,
         .stack_sz = nl_default_stack_size,
         .gv_cap = pg.gv_cap,
@@ -223,6 +228,11 @@ void context_del(context* c) {
     if (c->natives) {
         free(c->natives);
         c->natives = nullptr;
+    }
+
+    if (c->builtin_proto_ids) {
+        free(c->builtin_proto_ids);
+        c->builtin_proto_ids = nullptr;
     }
 }
 

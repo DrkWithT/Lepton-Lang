@@ -13,6 +13,7 @@ static constexpr size_t bcc_bc_byte_sz = sizeof(uint8_t);
 static constexpr uint16_t bcc_bc_max_cap_v = 0xffff;
 static constexpr uint16_t bcc_initial_global_cap_v = 8;
 static constexpr uint16_t bcc_initial_natives_cap_v = 8;
+static constexpr uint16_t bcc_initial_builtin_trait_cap_v = 16;
 static constexpr uint16_t bcc_max_arity = 255;
 static constexpr uint16_t bcc_max_errors = 3;
 
@@ -1880,6 +1881,10 @@ bcc_state nl_bcc_state_new(int32_t max_strings, int32_t max_objects, int32_t max
         });
     }
 
+    NL_ALLOC_N(bcc_initial_global_cap_v, value, temp_globals, __FILE__, __LINE__)
+    NL_ALLOC_N(bcc_initial_natives_cap_v, nl_native_t, temp_natives, __FILE__, __LINE__)
+    NL_ALLOC_N(bcc_initial_builtin_trait_cap_v, int32_t, temp_builtin_proto_ids, __FILE__, __LINE__)
+
     bcc_state temp_bccs = {
         .scopes = scope_buf,
         .loops = loop_buf,
@@ -1888,8 +1893,9 @@ bcc_state nl_bcc_state_new(int32_t max_strings, int32_t max_objects, int32_t max
         .pool_c = temp_pool_c,
         .shapes = temp_shapes,
         .chunks = dynbuf_new(sizeof(chunk), 4, chunk_del),
-        .gvals = calloc(bcc_initial_global_cap_v, sizeof(value)),
-        .natives = calloc(bcc_initial_natives_cap_v, sizeof(nl_native_t)),
+        .gvals = temp_globals,
+        .natives = temp_natives,
+        .builtin_proto_ids = temp_builtin_proto_ids,
         .gvals_cap = bcc_initial_global_cap_v,
         .gvals_n = 0,
         .natives_cap = bcc_initial_natives_cap_v,
@@ -1913,7 +1919,7 @@ void nl_bcc_state_del(bcc_state* bcc) {
 }
 
 [[maybe_unused]]
-entity_handle_mut nl_bcc_record_global_object(bcc_state* bcc, str name, const str* names, const value* pvals, uint16_t n) {
+entity_handle_mut nl_bcc_record_global_object(bcc_state* bcc, str name, const str* names, const value* pvals, uint16_t n, int32_t proto_id) {
     NL_ALLOC_N(n, value, temp_pvals, __FILE__, __LINE__)
     memcpy(temp_pvals, pvals, n * sizeof(value));
 
@@ -1922,7 +1928,7 @@ entity_handle_mut nl_bcc_record_global_object(bcc_state* bcc, str name, const st
         .pvals = temp_pvals,
         .ivals = nullptr,
         .shape_id = 0,
-        .proto_obj_id = -1,
+        .proto_obj_id = proto_id,
         .prop_cap = n,
         .prop_n = n,
         .item_cap = 0,
@@ -2080,6 +2086,8 @@ program nl_bcc_compile_tu(bcc_state* bcc, const ast_unit* tu) {
         shm_del(&bcc->shapes);
         dynbuf_del(&bcc->chunks);
         free(bcc->gvals);
+        free(bcc->natives);
+        free(bcc->builtin_proto_ids);
 
         return program_dud();
     }
@@ -2099,6 +2107,7 @@ program nl_bcc_compile_tu(bcc_state* bcc, const ast_unit* tu) {
         .chunks = bcc->chunks,
         .gv = bcc->gvals,
         .natives = bcc->natives,
+        .builtin_proto_ids = bcc->builtin_proto_ids,
         .gv_len = bcc->gvals_n,
         .gv_cap = bcc->gvals_cap,
         .natives_len = bcc->natives_n,
