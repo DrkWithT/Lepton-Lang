@@ -1,8 +1,10 @@
 #pragma once
 
-#include "runtime/vm/context.h"
+#include <stdint.h>
 
 
+
+typedef struct nl_context_t context;
 
 [[nodiscard]]
 bool nl_native_str_len(context* c, uint8_t argc);

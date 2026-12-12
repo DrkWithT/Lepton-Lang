@@ -1,5 +1,6 @@
-#include "common/strs.h"
 #include "natives/std_misc.h"
+#include "common/strs.h"
+#include "runtime/vm/context.h"
 
 
 
