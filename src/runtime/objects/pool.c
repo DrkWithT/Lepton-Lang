@@ -1,5 +1,8 @@
 #include "pool.h"
 
+#ifdef NEU_ENABLE_ASSERTS
+#include <assert.h>
+#endif
 
 
 static constexpr int32_t nl_invalid_ent_pool_id = -1;

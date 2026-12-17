@@ -25,6 +25,9 @@ target_sources(neu_impl PRIVATE
     "${NEU_SRCS}/natives/std_file_io.c"
     "${NEU_SRCS}/driver/driver.c"
 )
+if (DEFINED NEU_ENABLE_ASSERTS)
+    target_compile_definitions(neu_impl PRIVATE "NEU_ENABLE_ASSERTS")
+endif ()
 
 add_executable(neu "${NEU_SRCS}/main.c")
 target_include_directories(neu PRIVATE "${NEU_INCLUDES}")

@@ -413,7 +413,7 @@ uint16_t bcc_record_prop_key_imm(bcc_state* bcc, str prop_key) {
 
 [[nodiscard]]
 const syminfo* bcc_record_string_k(bcc_state* bcc, string s) {
-    const auto pre_found_info = bcc_lookup_symbol(bcc, (str) {.s = s.data, .n = s.n}, nl_bcc_sym_k, 'L'); // ! include quotes of string lexeme to distinguish string literals from naked words
+    const auto pre_found_info = bcc_lookup_symbol(bcc, str_from_string(&s), nl_bcc_sym_k, 'L'); // ! include quotes of string lexeme to distinguish string literals from naked words
     if (pre_found_info) {
         return pre_found_info;
     }
@@ -432,7 +432,6 @@ const syminfo* bcc_record_string_k(bcc_state* bcc, string s) {
     }, 'L');
 }
 
-[[nodiscard]]
 const syminfo* bcc_record_global(bcc_state* bcc, str s, value v) {
     const auto pre_found_info = bcc_lookup_symbol(bcc, s, nl_bcc_sym_global_k, 'G');
     if (pre_found_info) {
@@ -1946,8 +1945,8 @@ entity_handle_mut nl_bcc_record_global_object(bcc_state* bcc, str name, const st
 
         // ! IMPORTANT: add immutable property to builtin's WIP shape for anti-tampering
         auto next_shape_entries = dynbuf_new(sizeof(shape_ent), next_prop_slot + 1, nullptr);
-        memcpy(next_shape_entries.data, parent_shape_entries->data, parent_shape_entries->n);
-        next_shape_entries.n = next_prop_slot;
+        memcpy(next_shape_entries.data, parent_shape_entries->data, sizeof(shape_ent) * parent_shape_entries->n);
+        next_shape_entries.n = parent_shape_entries->n;
 
         dynbuf_push(&next_shape_entries, &(shape_ent) {
             .key_sid = next_key_id,
@@ -2021,10 +2020,12 @@ int32_t nl_bcc_record_native_callable(bcc_state* bcc, const str* name, nl_native
 
     const auto closure_id = ent_pool_add(&bcc->pool_c, &new_closure).id;
 
-    return bcc_record_global(bcc, *name, (value) {
+    bcc_record_global(bcc, *name, (value) {
         .n = closure_id,
         .tag = nl_vtag_closure
-    })->n;
+    });
+
+    return closure_id;
 }
 
 [[nodiscard]]

@@ -116,9 +116,9 @@ int main(int argc, const char* argv[]) {
             str_from_cstr("trim")
         },
         (value[]) {
-            (value) { .n = nl_driver_add_native_function(&neu_app, str_from_cstr("__str_len"), nl_native_str_len)},
-            (value) { .n = nl_driver_add_native_function(&neu_app, str_from_cstr("__str_get_char"), nl_native_str_get_char)},
-            (value) { .n = nl_driver_add_native_function(&neu_app, str_from_cstr("__str_slice"), nl_native_str_slice)},
+            (value) { .n = nl_driver_add_native_function(&neu_app, str_from_cstr("__str_len"), nl_native_str_len), .tag = nl_vtag_closure },
+            (value) { .n = nl_driver_add_native_function(&neu_app, str_from_cstr("__str_get_char"), nl_native_str_get_char), .tag = nl_vtag_closure },
+            (value) { .n = nl_driver_add_native_function(&neu_app, str_from_cstr("__str_slice"), nl_native_str_slice), .tag = nl_vtag_closure },
             (value) { .n = nl_driver_add_native_function(&neu_app, str_from_cstr("__str_format"), nl_native_str_format), .tag = nl_vtag_closure },
             (value) { .n = nl_driver_add_native_function(&neu_app, str_from_cstr("__str_trim"), nl_native_str_trim), .tag = nl_vtag_closure }
         },
