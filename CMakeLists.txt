@@ -22,6 +22,7 @@ target_sources(neu_impl PRIVATE
     "${NEU_SRCS}/runtime/vm/dispatcher.c"
     "${NEU_SRCS}/natives/std_misc.c"
     "${NEU_SRCS}/natives/std_fmt.c"
+    "${NEU_SRCS}/natives/std_file_io.c"
     "${NEU_SRCS}/driver/driver.c"
 )
 

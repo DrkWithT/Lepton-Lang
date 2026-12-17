@@ -413,7 +413,7 @@ uint16_t bcc_record_prop_key_imm(bcc_state* bcc, str prop_key) {
 
 [[nodiscard]]
 const syminfo* bcc_record_string_k(bcc_state* bcc, string s) {
-    const auto pre_found_info = bcc_lookup_symbol(bcc, (str) {.s = s.data, .n = s.n + 1}, nl_bcc_sym_k, 'L'); // ! include quotes of string lexeme to distinguish string literals from naked words
+    const auto pre_found_info = bcc_lookup_symbol(bcc, (str) {.s = s.data, .n = s.n}, nl_bcc_sym_k, 'L'); // ! include quotes of string lexeme to distinguish string literals from naked words
     if (pre_found_info) {
         return pre_found_info;
     }
